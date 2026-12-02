@@ -1,0 +1,41 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.claude/settings.local.json
+
+# OS·에디터
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# mobile (Expo)
+node_modules/
+.expo/
+dist/
+web-build/
+ios/
+android/
+*.jks
+
+# server (Python)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# infra (Terraform)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
