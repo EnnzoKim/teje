@@ -21,7 +21,8 @@
 - DB: PostgreSQL (pgvector, pg_bigm). 핵심 테이블 6개: 포지션, 테제(1:1), 가정(테제 1:N), 이벤트, 스크랩, 매매 기록
 - AI: LangGraph, Claude Haiku 5.5(대량 추출·판정) / Sonnet 5.5(판단·작성) / Opus 5.5(프리모템·분기 회고), Voyage 임베딩, Langfuse
 - 시작 인프라: EC2 한 대 + Docker Compose (API, 워커, Postgres, Redis) + SQS/EventBridge/S3. 최종은 ECS/RDS, Terraform
-- 모노레포: Turborepo
+- 저장소: 앱·서버·인프라를 한 저장소에 (`mobile/`, `server/`, `infra/`). 1인 개발이고 API 타입을 함께 바꾸기 때문. Turborepo는 JS 패키지가 둘 이상 생길 때 도입
+- AI 코드는 `server/teje/ai/`, 평가 세트는 `server/evals/`. 무거운 AI 의존성은 pyproject의 `ai` 그룹으로 분리해 워커 이미지에만 설치
 - 시세: 1단계는 사용자가 현재가 직접 입력
 
 ## 미결정
