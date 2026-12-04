@@ -39,3 +39,6 @@ __pycache__/
 *.tfvars
 !*.tfvars.example
 crash.log
+
+# 기획서 (로컬 전용, 저장소에 올리지 않음)
+docs/spec.md
