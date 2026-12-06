@@ -25,4 +25,6 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
       - run: npm run lint -- --max-warnings 0
+      - name: Generate Expo type declarations
+        run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
       - run: npm run typecheck
