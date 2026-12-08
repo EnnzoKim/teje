@@ -1,0 +1,104 @@
+from decimal import Decimal
+from typing import Any
+
+import pytest
+from httpx import AsyncClient
+
+
+def payload(**overrides: Any) -> dict[str, Any]:
+    return {
+        "ticker": "IREN",
+        "quantity": "10",
+        "avg_cost": "25.5",
+        "target_weight": "30",
+        "tolerance": "5",
+        "conviction": "high",
+        **overrides,
+    }
+
+
+async def test_create_position_stores_normalized_ticker(client: AsyncClient) -> None:
+    response = await client.post("/positions", json=payload(ticker="  iren "))
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["ticker"] == "IREN"
+    assert body["quantity"] == "10"
+    assert body["avg_cost"] == "25.5"
+    assert body["conviction"] == "high"
+
+
+async def test_list_positions_is_empty_without_positions(client: AsyncClient) -> None:
+    response = await client.get("/positions")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+async def test_list_positions_returns_created_positions(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="IREN"))
+    await client.post("/positions", json=payload(ticker="NBIS"))
+
+    response = await client.get("/positions")
+
+    assert [item["ticker"] for item in response.json()] == ["IREN", "NBIS"]
+
+
+async def test_duplicate_ticker_returns_conflict(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="IREN"))
+
+    response = await client.post("/positions", json=payload(ticker="iren"))
+
+    assert response.status_code == 409
+    assert len((await client.get("/positions")).json()) == 1
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"ticker": "  "},
+        {"ticker": "IR EN"},
+        {"quantity": "0"},
+        {"quantity": "-1"},
+        {"avg_cost": "0"},
+        {"avg_cost": "1.1234567"},
+        {"target_weight": "0"},
+        {"target_weight": "100.01"},
+        {"tolerance": "-1"},
+        {"conviction": "certain"},
+    ],
+)
+async def test_invalid_input_returns_unprocessable(
+    client: AsyncClient, overrides: dict[str, str]
+) -> None:
+    response = await client.post("/positions", json=payload(**overrides))
+
+    assert response.status_code == 422
+
+
+async def test_decimals_are_plain_strings_without_trailing_zeros(client: AsyncClient) -> None:
+    created = await client.post(
+        "/positions",
+        json=payload(quantity="1200.50000000", avg_cost="1E+3", target_weight="30.00"),
+    )
+    listed = (await client.get("/positions")).json()[0]
+
+    assert created.status_code == 201
+    for body in (created.json(), listed):
+        assert body["quantity"] == "1200.5"
+        assert body["avg_cost"] == "1000"
+        assert body["target_weight"] == "30"
+        assert body["tolerance"] == "5"
+    assert listed["current_weight"] == "100"
+
+
+async def test_current_weight_uses_cost_basis(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="AAA", quantity="10", avg_cost="30"))
+    await client.post("/positions", json=payload(ticker="BBB", quantity="5", avg_cost="100"))
+    await client.post("/positions", json=payload(ticker="CCC", quantity="2", avg_cost="100"))
+
+    response = await client.get("/positions")
+
+    weights = {item["ticker"]: Decimal(item["current_weight"]) for item in response.json()}
+    assert weights == {"AAA": Decimal("30"), "BBB": Decimal("50"), "CCC": Decimal("20")}
+    assert sum(weights.values()) == Decimal("100")

@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from teje.core import health
 from teje.core.db import engine
+from teje.positions.router import router as positions_router
 
 
 @asynccontextmanager
@@ -15,3 +16,4 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Teje API", lifespan=lifespan)
 app.include_router(health.router)
+app.include_router(positions_router)

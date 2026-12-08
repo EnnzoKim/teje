@@ -7,9 +7,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from teje.core.config import settings
 from teje.core.db import Base
+from teje.positions import models as positions_models
 
 if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name)
+
+__all__ = ["positions_models"]
 
 target_metadata = Base.metadata
 
