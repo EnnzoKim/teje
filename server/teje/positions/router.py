@@ -1,0 +1,48 @@
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+
+from teje.core.auth import CurrentUserId
+from teje.core.db import SessionDep
+from teje.positions.models import Position
+from teje.positions.schemas import PositionCreate, PositionRead, PositionWithWeight
+
+router = APIRouter(prefix="/positions", tags=["positions"])
+
+UNIQUE_TICKER_CONSTRAINT = "uq_positions_user_id_ticker"
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create_position(
+    payload: PositionCreate, session: SessionDep, user_id: CurrentUserId
+) -> PositionRead:
+    position = Position(user_id=user_id, **payload.model_dump())
+    session.add(position)
+    try:
+        await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        if UNIQUE_TICKER_CONSTRAINT not in str(error.orig):
+            raise
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"Position for {payload.ticker} already exists"
+        ) from error
+    await session.refresh(position)
+    return PositionRead.model_validate(position)
+
+
+@router.get("")
+async def list_positions(session: SessionDep, user_id: CurrentUserId) -> list[PositionWithWeight]:
+    cost = Position.quantity * Position.avg_cost
+    current_weight = func.round(cost / func.sum(cost).over() * 100, 2)
+    rows = await session.execute(
+        select(Position, current_weight)
+        .where(Position.user_id == user_id)
+        .order_by(Position.created_at, Position.id)
+    )
+    return [
+        PositionWithWeight.model_validate(
+            {**PositionRead.model_validate(position).model_dump(), "current_weight": weight}
+        )
+        for position, weight in rows
+    ]

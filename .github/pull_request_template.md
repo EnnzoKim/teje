@@ -5,5 +5,3 @@
 ## How to check
 
 ## Screenshots
-
-## Notion
