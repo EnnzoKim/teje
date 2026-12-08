@@ -1,3 +1,6 @@
+import { Box } from '@coinbase/cds-mobile/layout/Box';
+import { HStack } from '@coinbase/cds-mobile/layout/HStack';
+import { Text } from '@coinbase/cds-mobile/typography/Text';
 import {
   Tabs,
   TabList,
@@ -8,10 +11,7 @@ import {
 } from 'expo-router/ui';
 import { Pressable, View, StyleSheet } from 'react-native';
 
-import { MaxContentWidth, Spacing } from '@/constants/theme';
-
-import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
+import { MaxContentWidth } from '@/constants/theme';
 
 export default function AppTabs() {
   return (
@@ -34,13 +34,15 @@ export default function AppTabs() {
 export function TabButton({ children, isFocused, ref: _ref, ...props }: TabTriggerSlotProps) {
   return (
     <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
-      <ThemedView
-        type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}>
-        <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'}>
+      <Box
+        background={isFocused ? 'bgTertiary' : 'bgSecondary'}
+        paddingX={2}
+        paddingY={0.5}
+        style={styles.rounded}>
+        <Text font="label1" color={isFocused ? 'fg' : 'fgMuted'}>
           {children}
-        </ThemedText>
-      </ThemedView>
+        </Text>
+      </Box>
     </Pressable>
   );
 }
@@ -48,13 +50,19 @@ export function TabButton({ children, isFocused, ref: _ref, ...props }: TabTrigg
 export function CustomTabList(props: TabListProps) {
   return (
     <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          Teje
-        </ThemedText>
-
+      <HStack
+        background="bgSecondary"
+        alignItems="center"
+        flexGrow={1}
+        gap={1}
+        paddingX={4}
+        paddingY={1}
+        style={styles.inner}>
+        <Box flexGrow={1}>
+          <Text font="label1">Teje</Text>
+        </Box>
         {props.children}
-      </ThemedView>
+      </HStack>
     </View>
   );
 }
@@ -63,30 +71,19 @@ const styles = StyleSheet.create({
   tabListContainer: {
     position: 'absolute',
     width: '100%',
-    padding: Spacing.three,
+    padding: 16,
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
   },
-  innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
-    borderRadius: Spacing.five,
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexGrow: 1,
-    gap: Spacing.two,
+  inner: {
+    borderRadius: 32,
     maxWidth: MaxContentWidth,
   },
-  brandText: {
-    marginRight: 'auto',
+  rounded: {
+    borderRadius: 16,
   },
   pressed: {
     opacity: 0.7,
-  },
-  tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
   },
 });

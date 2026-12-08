@@ -1,28 +1,15 @@
-import { StyleSheet, View } from 'react-native';
+import { VStack } from '@coinbase/cds-mobile/layout/VStack';
+import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ScreenTitle } from '@/components/screen-title';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-
 export default function HomeScreen() {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: theme.background, paddingTop: insets.top + Spacing.three },
-      ]}>
-      <ScreenTitle>홈</ScreenTitle>
-    </View>
+    <VStack background="bg" flexGrow={1} paddingX={3} style={{ paddingTop: insets.top + 16 }}>
+      <Text font="title1" accessibilityRole="header">
+        홈
+      </Text>
+    </VStack>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: Spacing.three + Spacing.one,
-  },
-});

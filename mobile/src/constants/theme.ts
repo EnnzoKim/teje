@@ -1,67 +1,36 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
- */
-
-import '@/global.css';
-
+import type { ThemeConfig } from '@coinbase/cds-mobile/core/theme';
+import { defaultTheme } from '@coinbase/cds-mobile/themes/defaultTheme';
 import { Platform } from 'react-native';
 
-export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    border: '#D6D6DC',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    border: '#3A3A3C',
-  },
-} as const;
+const systemFont = Platform.select({ ios: 'System', default: 'sans-serif' });
+const systemFontFamily = Object.fromEntries(
+  Object.keys(defaultTheme.fontFamily).map((name) => [name, systemFont]),
+) as typeof defaultTheme.fontFamily;
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+const lightInk = `rgb(${defaultTheme.lightSpectrum.gray100})`;
+const darkInk = `rgb(${defaultTheme.darkSpectrum.gray100})`;
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
+export const tejeTheme: ThemeConfig = {
+  ...defaultTheme,
+  id: 'teje',
+  fontFamily: systemFontFamily,
+  lightColor: {
+    ...defaultTheme.lightColor,
+    fgPrimary: lightInk,
+    bgPrimary: lightInk,
+    bgPrimaryWash: `rgb(${defaultTheme.lightSpectrum.gray5})`,
+    bgLinePrimary: lightInk,
+    bgLinePrimarySubtle: `rgb(${defaultTheme.lightSpectrum.gray30})`,
   },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
+  darkColor: {
+    ...defaultTheme.darkColor,
+    fgPrimary: darkInk,
+    bgPrimary: darkInk,
+    bgPrimaryWash: `rgb(${defaultTheme.darkSpectrum.gray5})`,
+    bgLinePrimary: darkInk,
+    bgLinePrimarySubtle: `rgb(${defaultTheme.darkSpectrum.gray30})`,
   },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
-
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
-} as const;
+};
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

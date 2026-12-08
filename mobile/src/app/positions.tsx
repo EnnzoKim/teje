@@ -1,12 +1,16 @@
+import { Button } from '@coinbase/cds-mobile/buttons/Button';
+import { useTheme } from '@coinbase/cds-mobile/hooks/useTheme';
+import { Box } from '@coinbase/cds-mobile/layout/Box';
+import { VStack } from '@coinbase/cds-mobile/layout/VStack';
+import { Spinner } from '@coinbase/cds-mobile/loaders/Spinner';
+import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { usePositions } from '@/api/positions';
-import { PositionCard } from '@/components/position-card';
-import { ScreenTitle } from '@/components/screen-title';
-import { BottomTabInset, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { PositionCell } from '@/components/position-cell';
+import { BottomTabInset } from '@/constants/theme';
 
 export default function PositionsScreen() {
   const theme = useTheme();
@@ -22,78 +26,49 @@ export default function PositionsScreen() {
 
   function renderEmpty() {
     if (isPending) {
-      return <ActivityIndicator style={styles.state} />;
+      return (
+        <Box alignItems="center" paddingTop={8}>
+          <Spinner size={3} />
+        </Box>
+      );
     }
     if (isError) {
       return (
-        <View style={styles.state}>
-          <Text style={[styles.message, { color: theme.textSecondary }]}>
-            포지션을 불러오지 못했습니다.
-          </Text>
-          <Pressable
-            onPress={() => refetch()}
-            style={({ pressed }) => [
-              styles.retry,
-              { backgroundColor: theme.backgroundElement },
-              pressed && styles.pressed,
-            ]}>
-            <Text style={[styles.retryLabel, { color: theme.text }]}>다시 시도</Text>
-          </Pressable>
-        </View>
+        <VStack alignItems="center" gap={2} paddingTop={8}>
+          <Text color="fgMuted">포지션을 불러오지 못했습니다.</Text>
+          <Button compact onPress={() => refetch()}>
+            다시 시도
+          </Button>
+        </VStack>
       );
     }
     return (
-      <Text style={[styles.message, styles.state, { color: theme.textSecondary }]}>
-        아직 추가한 종목이 없습니다.
-      </Text>
+      <Box alignItems="center" paddingTop={8}>
+        <Text color="fgMuted">아직 추가한 종목이 없습니다.</Text>
+      </Box>
     );
   }
 
   return (
     <FlatList
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: insets.top + Spacing.three,
-          paddingBottom: insets.bottom + BottomTabInset + Spacing.five,
-        },
-      ]}
+      style={{ backgroundColor: theme.color.bg }}
+      contentContainerStyle={{
+        paddingTop: insets.top + 16,
+        paddingBottom: insets.bottom + BottomTabInset + 32,
+      }}
       data={data}
       keyExtractor={(position) => position.id}
-      renderItem={({ item }) => <PositionCard position={item} />}
-      ListHeaderComponent={<ScreenTitle>포지션</ScreenTitle>}
+      renderItem={({ item }) => <PositionCell position={item} />}
+      ListHeaderComponent={
+        <Box paddingX={3} paddingBottom={1}>
+          <Text font="title1" accessibilityRole="header">
+            포지션
+          </Text>
+        </Box>
+      }
       ListEmptyComponent={renderEmpty()}
       refreshing={refreshing}
       onRefresh={refresh}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    paddingHorizontal: Spacing.three + Spacing.one,
-    gap: Spacing.two + Spacing.one,
-  },
-  state: {
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingTop: Spacing.six,
-  },
-  message: {
-    fontSize: 15,
-    textAlign: 'center',
-  },
-  retry: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
-  },
-  retryLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-});
