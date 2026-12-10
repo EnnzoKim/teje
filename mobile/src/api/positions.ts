@@ -1,9 +1,19 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './client';
 import type { components } from './schema';
 
 export type Position = components['schemas']['PositionWithWeight'];
+export type PositionCreate = components['schemas']['PositionCreate'];
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: unknown,
+  ) {
+    super(`Request failed with ${status}`);
+  }
+}
 
 export function usePositions() {
   return useQuery({
@@ -15,5 +25,19 @@ export function usePositions() {
       }
       return data;
     },
+  });
+}
+
+export function useCreatePosition() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: PositionCreate) => {
+      const { data, error, response } = await api.POST('/positions', { body });
+      if (!data) {
+        throw new ApiError(response.status, error);
+      }
+      return data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['positions'] }),
   });
 }

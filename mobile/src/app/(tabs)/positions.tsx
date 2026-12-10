@@ -1,9 +1,11 @@
 import { Button } from '@coinbase/cds-mobile/buttons/Button';
 import { useTheme } from '@coinbase/cds-mobile/hooks/useTheme';
 import { Box } from '@coinbase/cds-mobile/layout/Box';
+import { HStack } from '@coinbase/cds-mobile/layout/HStack';
 import { VStack } from '@coinbase/cds-mobile/layout/VStack';
 import { Spinner } from '@coinbase/cds-mobile/loaders/Spinner';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +16,7 @@ import { BottomTabInset } from '@/constants/theme';
 
 export default function PositionsScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { data, isPending, isError, refetch } = usePositions();
   const [refreshing, setRefreshing] = useState(false);
@@ -60,11 +63,14 @@ export default function PositionsScreen() {
       keyExtractor={(position) => position.id}
       renderItem={({ item }) => <PositionCell position={item} />}
       ListHeaderComponent={
-        <Box paddingX={3} paddingBottom={1}>
+        <HStack alignItems="center" justifyContent="space-between" paddingX={3} paddingBottom={1}>
           <Text font="title1" accessibilityRole="header">
             포지션
           </Text>
-        </Box>
+          <Button compact onPress={() => router.push('/add-position')}>
+            종목 추가
+          </Button>
+        </HStack>
       }
       ListEmptyComponent={renderEmpty()}
       refreshing={refreshing}
