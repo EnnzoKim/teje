@@ -40,8 +40,10 @@ class PositionCreate(BaseModel):
     ticker: Ticker
     quantity: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
     avg_cost: Decimal = Field(ge=0, max_digits=20, decimal_places=6)
-    target_weight: Decimal = Field(gt=0, le=100, max_digits=5, decimal_places=2)
-    tolerance: Decimal = Field(ge=0, le=100, max_digits=5, decimal_places=2)
+    target_weight: Decimal | None = Field(
+        default=None, gt=0, le=100, max_digits=5, decimal_places=2
+    )
+    tolerance: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
     conviction: Conviction
 
     @model_validator(mode="after")
@@ -52,6 +54,14 @@ class PositionCreate(BaseModel):
             raise ValueError("avg_cost must be 0 when quantity is 0")
         return self
 
+    @model_validator(mode="after")
+    def target_weight_and_tolerance_together(self) -> Self:
+        if (self.target_weight is None) != (self.tolerance is None):
+            raise ValueError(
+                "target_weight and tolerance must be provided together or both omitted"
+            )
+        return self
+
 
 class PositionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -60,8 +70,8 @@ class PositionRead(BaseModel):
     ticker: str
     quantity: PlainDecimal
     avg_cost: PlainDecimal
-    target_weight: PlainDecimal
-    tolerance: PlainDecimal
+    target_weight: PlainDecimal | None
+    tolerance: PlainDecimal | None
     conviction: Conviction
     created_at: datetime
     updated_at: datetime
