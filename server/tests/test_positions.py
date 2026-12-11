@@ -1,8 +1,13 @@
 from decimal import Decimal
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from teje.positions.models import Position
 
 
 def payload(**overrides: Any) -> dict[str, Any]:
@@ -141,3 +146,79 @@ async def test_weights_are_zero_when_no_position_has_quantity(client: AsyncClien
 
     assert response.status_code == 200
     assert [item["current_weight"] for item in response.json()] == ["0", "0"]
+
+
+@pytest.mark.parametrize(
+    "quantity_fields",
+    [{"quantity": "0", "avg_cost": "0"}, {"quantity": "10", "avg_cost": "25.5"}],
+)
+@pytest.mark.parametrize("omit", [True, False])
+async def test_create_position_without_target_weight(
+    client: AsyncClient, quantity_fields: dict[str, str], omit: bool
+) -> None:
+    body = payload(**quantity_fields, target_weight=None, tolerance=None)
+    if omit:
+        del body["target_weight"], body["tolerance"]
+
+    response = await client.post("/positions", json=body)
+
+    assert response.status_code == 201
+    assert response.json()["target_weight"] is None
+    assert response.json()["tolerance"] is None
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"target_weight": None}, {"tolerance": None}],
+)
+async def test_target_weight_and_tolerance_must_come_together(
+    client: AsyncClient, overrides: dict[str, None]
+) -> None:
+    omitted = {key: value for key, value in payload().items() if key not in overrides}
+
+    assert (await client.post("/positions", json=payload(**overrides))).status_code == 422
+    assert (await client.post("/positions", json=omitted)).status_code == 422
+    assert (await client.get("/positions")).json() == []
+
+
+async def test_list_positions_returns_null_for_empty_target_weight(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="AAA", quantity="10", avg_cost="30"))
+    await client.post(
+        "/positions",
+        json=payload(
+            ticker="BBB", quantity="7", avg_cost="100", target_weight=None, tolerance=None
+        ),
+    )
+
+    listed = {item["ticker"]: item for item in (await client.get("/positions")).json()}
+
+    assert listed["AAA"]["target_weight"] == "30"
+    assert listed["AAA"]["tolerance"] == "5"
+    assert listed["BBB"]["target_weight"] is None
+    assert listed["BBB"]["tolerance"] is None
+    assert listed["BBB"]["current_weight"] == "70"
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"target_weight": Decimal("30"), "tolerance": None},
+        {"target_weight": None, "tolerance": Decimal("5")},
+    ],
+)
+async def test_database_rejects_target_weight_without_tolerance(
+    session: AsyncSession, fields: dict[str, Decimal | None]
+) -> None:
+    session.add(
+        Position(
+            user_id=uuid4(),
+            ticker="IREN",
+            quantity=Decimal("0"),
+            avg_cost=Decimal("0"),
+            conviction="high",
+            **fields,
+        )
+    )
+
+    with pytest.raises(IntegrityError, match="target_weight_tolerance_together"):
+        await session.flush()
