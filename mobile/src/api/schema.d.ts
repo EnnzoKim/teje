@@ -89,9 +89,9 @@ export interface components {
             /** Avg Cost */
             avg_cost: number | string;
             /** Target Weight */
-            target_weight: number | string;
+            target_weight?: number | string | null;
             /** Tolerance */
-            tolerance: number | string;
+            tolerance?: number | string | null;
             conviction: components["schemas"]["Conviction"];
         };
         /** PositionRead */
@@ -108,9 +108,9 @@ export interface components {
             /** Avg Cost */
             avg_cost: string;
             /** Target Weight */
-            target_weight: string;
+            target_weight: string | null;
             /** Tolerance */
-            tolerance: string;
+            tolerance: string | null;
             conviction: components["schemas"]["Conviction"];
             /**
              * Created At
@@ -137,9 +137,9 @@ export interface components {
             /** Avg Cost */
             avg_cost: string;
             /** Target Weight */
-            target_weight: string;
+            target_weight: string | null;
             /** Tolerance */
-            tolerance: string;
+            tolerance: string | null;
             conviction: components["schemas"]["Conviction"];
             /**
              * Created At
