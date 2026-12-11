@@ -4,10 +4,11 @@ from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from teje.positions.models import Position
+from teje.positions.models import Position, Thesis
 
 
 def payload(**overrides: Any) -> dict[str, Any]:
@@ -221,4 +222,40 @@ async def test_database_rejects_target_weight_without_tolerance(
     )
 
     with pytest.raises(IntegrityError, match="target_weight_tolerance_together"):
+        await session.flush()
+
+
+async def count_theses(session: AsyncSession) -> int:
+    return (await session.execute(select(func.count()).select_from(Thesis))).scalar_one()
+
+
+async def test_deleting_position_deletes_its_theses(session: AsyncSession) -> None:
+    before = await count_theses(session)
+    position = Position(
+        user_id=uuid4(),
+        ticker="IREN",
+        quantity=Decimal("0"),
+        avg_cost=Decimal("0"),
+        conviction="high",
+    )
+    session.add(position)
+    await session.flush()
+    session.add_all(
+        [
+            Thesis(position_id=position.id, body="first"),
+            Thesis(position_id=position.id, body="second"),
+        ]
+    )
+    await session.flush()
+    assert await count_theses(session) == before + 2
+
+    await session.execute(delete(Position).where(Position.id == position.id))
+
+    assert await count_theses(session) == before
+
+
+async def test_thesis_requires_existing_position(session: AsyncSession) -> None:
+    session.add(Thesis(position_id=uuid4(), body="orphan"))
+
+    with pytest.raises(IntegrityError, match="fk_theses_position_id_positions"):
         await session.flush()
