@@ -1,8 +1,13 @@
 from decimal import Decimal
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from teje.positions.models import Position
 
 
 def payload(**overrides: Any) -> dict[str, Any]:
@@ -141,3 +146,28 @@ async def test_weights_are_zero_when_no_position_has_quantity(client: AsyncClien
 
     assert response.status_code == 200
     assert [item["current_weight"] for item in response.json()] == ["0", "0"]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"target_weight": Decimal("30"), "tolerance": None},
+        {"target_weight": None, "tolerance": Decimal("5")},
+    ],
+)
+async def test_database_rejects_target_weight_without_tolerance(
+    session: AsyncSession, fields: dict[str, Decimal | None]
+) -> None:
+    session.add(
+        Position(
+            user_id=uuid4(),
+            ticker="IREN",
+            quantity=Decimal("0"),
+            avg_cost=Decimal("0"),
+            conviction="high",
+            **fields,
+        )
+    )
+
+    with pytest.raises(IntegrityError, match="target_weight_tolerance_together"):
+        await session.flush()

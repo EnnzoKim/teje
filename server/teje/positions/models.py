@@ -20,6 +20,10 @@ class Position(Base):
         ),
         CheckConstraint("target_weight > 0 AND target_weight <= 100", name="target_weight_range"),
         CheckConstraint("tolerance >= 0", name="tolerance_non_negative"),
+        CheckConstraint(
+            "(target_weight IS NULL) = (tolerance IS NULL)",
+            name="target_weight_tolerance_together",
+        ),
         CheckConstraint("conviction IN ('low', 'medium', 'high')", name="conviction_valid"),
     )
 
@@ -28,8 +32,8 @@ class Position(Base):
     ticker: Mapped[str] = mapped_column(String(16))
     quantity: Mapped[Decimal] = mapped_column(Numeric(20, 8))
     avg_cost: Mapped[Decimal] = mapped_column(Numeric(20, 6))
-    target_weight: Mapped[Decimal] = mapped_column(Numeric(5, 2))
-    tolerance: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    target_weight: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    tolerance: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     conviction: Mapped[str] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
