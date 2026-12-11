@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -69,8 +70,23 @@ async def test_search_returns_stocks_etfs_and_adrs(client: AsyncClient, openfigi
         {"ticker": "NVDX", "name": "T-REX 2X LNG NVIDIA DLY TRGT", "kind": "etf"},
         {"ticker": "TSM", "name": "TAIWAN SEMICONDUCTOR-SP ADR", "kind": "adr"},
     ]
-    assert requests[0].content == b'{"query":"nvda","exchCode":"US"}'
+    assert requests[0].content == b'{"query":"NVDA","exchCode":"US"}'
     assert "x-openfigi-apikey" not in requests[0].headers
+
+
+async def test_lowercase_ticker_finds_the_stock(client: AsyncClient, openfigi: Any) -> None:
+    etf = row("PLTY", "YIELDMAX PLTR OPTION INC ETF", "ETP", "Mutual Fund")
+    stock = row("PLTR", "PALANTIR TECHN-A", "Common Stock", "Common Stock")
+
+    def case_sensitive_ticker_match(request: httpx.Request) -> httpx.Response:
+        query = json.loads(request.content)["query"]
+        return httpx.Response(200, json={"data": [stock, etf] if query == "PLTR" else [etf]})
+
+    openfigi(case_sensitive_ticker_match)
+
+    response = await client.get("/stocks/search", params={"q": "pltr"})
+
+    assert [item["ticker"] for item in response.json()] == ["PLTR", "PLTY"]
 
 
 async def test_search_sends_api_key_when_configured(client: AsyncClient, openfigi: Any) -> None:

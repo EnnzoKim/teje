@@ -59,7 +59,7 @@ def to_results(rows: list[dict[str, Any]], query: str) -> list[StockSearchResult
         if is_foreign_otc_ticker(ticker):
             continue
         by_ticker[ticker] = StockSearchResult(ticker=ticker, name=name, kind=kind)
-    exact_first = sorted(by_ticker.values(), key=lambda result: result.ticker != query.upper())
+    exact_first = sorted(by_ticker.values(), key=lambda result: result.ticker != query)
     return exact_first[:MAX_RESULTS]
 
 
@@ -70,10 +70,11 @@ class OpenFigiClient:
 
     async def search(self, query: str) -> list[StockSearchResult]:
         headers = {"X-OPENFIGI-APIKEY": self._api_key} if self._api_key else {}
+        upstream_query = query.upper()
         try:
             response = await self._http.post(
                 SEARCH_URL,
-                json={"query": query, "exchCode": US_COMPOSITE_EXCHANGE},
+                json={"query": upstream_query, "exchCode": US_COMPOSITE_EXCHANGE},
                 headers=headers,
                 timeout=TIMEOUT_SECONDS,
             )
@@ -92,7 +93,7 @@ class OpenFigiClient:
         except (ValueError, KeyError, TypeError) as error:
             logger.warning("OpenFIGI returned an unexpected body")
             raise OpenFigiError("OpenFIGI returned an unexpected body") from error
-        return to_results(rows, query)
+        return to_results(rows, upstream_query)
 
 
 http_client = httpx.AsyncClient()
