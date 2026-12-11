@@ -1,13 +1,15 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from teje.positions.models import Position
+from teje.positions.models import Position, Thesis
 
 
 def payload(**overrides: Any) -> dict[str, Any]:
@@ -222,3 +224,145 @@ async def test_database_rejects_target_weight_without_tolerance(
 
     with pytest.raises(IntegrityError, match="target_weight_tolerance_together"):
         await session.flush()
+
+
+async def count_theses(session: AsyncSession) -> int:
+    return (await session.execute(select(func.count()).select_from(Thesis))).scalar_one()
+
+
+async def test_deleting_position_deletes_its_theses(session: AsyncSession) -> None:
+    before = await count_theses(session)
+    position = Position(
+        user_id=uuid4(),
+        ticker="IREN",
+        quantity=Decimal("0"),
+        avg_cost=Decimal("0"),
+        conviction="high",
+    )
+    session.add(position)
+    await session.flush()
+    session.add_all(
+        [
+            Thesis(position_id=position.id, body="first"),
+            Thesis(position_id=position.id, body="second"),
+        ]
+    )
+    await session.flush()
+    assert await count_theses(session) == before + 2
+
+    await session.execute(delete(Position).where(Position.id == position.id))
+
+    assert await count_theses(session) == before
+
+
+async def test_thesis_requires_existing_position(session: AsyncSession) -> None:
+    session.add(Thesis(position_id=uuid4(), body="orphan"))
+
+    with pytest.raises(IntegrityError, match="fk_theses_position_id_positions"):
+        await session.flush()
+
+
+async def thesis_bodies(session: AsyncSession, position_id: str) -> list[str]:
+    rows = await session.execute(select(Thesis.body).where(Thesis.position_id == UUID(position_id)))
+    return list(rows.scalars())
+
+
+async def test_create_position_stores_trimmed_thesis(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    response = await client.post("/positions", json=payload(thesis="  AI 전력 수요\n장기 성장  \n"))
+
+    assert response.status_code == 201
+    assert await thesis_bodies(session, response.json()["id"]) == ["AI 전력 수요\n장기 성장"]
+
+
+@pytest.mark.parametrize("overrides", [{}, {"thesis": None}, {"thesis": ""}, {"thesis": " \n\t "}])
+async def test_create_position_without_thesis_stores_no_thesis(
+    client: AsyncClient, session: AsyncSession, overrides: dict[str, str | None]
+) -> None:
+    response = await client.post("/positions", json=payload(**overrides))
+
+    assert response.status_code == 201
+    assert await thesis_bodies(session, response.json()["id"]) == []
+
+
+async def test_thesis_accepts_2000_characters_after_trimming(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    response = await client.post("/positions", json=payload(thesis="  " + "가" * 2000 + "\n"))
+
+    assert response.status_code == 201
+    assert await thesis_bodies(session, response.json()["id"]) == ["가" * 2000]
+
+
+async def test_thesis_over_2000_characters_returns_unprocessable(client: AsyncClient) -> None:
+    response = await client.post("/positions", json=payload(thesis="가" * 2001))
+
+    assert response.status_code == 422
+    assert (await client.get("/positions")).json() == []
+
+
+async def test_duplicate_ticker_does_not_store_thesis(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    await client.post("/positions", json=payload(thesis="first"))
+    before = await count_theses(session)
+
+    response = await client.post("/positions", json=payload(thesis="second"))
+
+    assert response.status_code == 409
+    assert await count_theses(session) == before
+
+
+async def test_create_position_returns_trimmed_thesis(client: AsyncClient) -> None:
+    response = await client.post("/positions", json=payload(thesis="  AI 전력 수요  "))
+
+    assert response.json()["thesis"] == "AI 전력 수요"
+
+
+@pytest.mark.parametrize("overrides", [{}, {"thesis": None}, {"thesis": " \n "}])
+async def test_create_position_without_thesis_returns_null(
+    client: AsyncClient, overrides: dict[str, str | None]
+) -> None:
+    response = await client.post("/positions", json=payload(**overrides))
+
+    assert response.status_code == 201
+    assert response.json()["thesis"] is None
+
+
+async def test_list_positions_returns_thesis(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="AAA", thesis="AI 전력 수요"))
+    await client.post("/positions", json=payload(ticker="BBB"))
+
+    listed = {item["ticker"]: item["thesis"] for item in (await client.get("/positions")).json()}
+
+    assert listed == {"AAA": "AI 전력 수요", "BBB": None}
+
+
+async def test_list_positions_returns_latest_thesis(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    created = await client.post("/positions", json=payload(ticker="AAA"))
+    await client.post("/positions", json=payload(ticker="BBB", thesis="other"))
+    position_id = UUID(created.json()["id"])
+    session.add_all(
+        [
+            Thesis(
+                position_id=position_id, body="newest", created_at=datetime(2026, 3, 1, tzinfo=UTC)
+            ),
+            Thesis(
+                position_id=position_id, body="oldest", created_at=datetime(2026, 1, 1, tzinfo=UTC)
+            ),
+            Thesis(
+                position_id=position_id, body="middle", created_at=datetime(2026, 2, 1, tzinfo=UTC)
+            ),
+        ]
+    )
+    await session.flush()
+
+    listed = (await client.get("/positions")).json()
+
+    assert [(item["ticker"], item["thesis"]) for item in listed] == [
+        ("AAA", "newest"),
+        ("BBB", "other"),
+    ]

@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     PlainSerializer,
@@ -36,6 +37,17 @@ Ticker = Annotated[
 ]
 
 
+def strip_or_none(value: object) -> object:
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
+ThesisBody = Annotated[
+    Annotated[str, StringConstraints(max_length=2000)] | None, BeforeValidator(strip_or_none)
+]
+
+
 class PositionCreate(BaseModel):
     ticker: Ticker
     quantity: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
@@ -45,6 +57,7 @@ class PositionCreate(BaseModel):
     )
     tolerance: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
     conviction: Conviction
+    thesis: ThesisBody = None
 
     @model_validator(mode="after")
     def avg_cost_matches_quantity(self) -> Self:
@@ -63,7 +76,7 @@ class PositionCreate(BaseModel):
         return self
 
 
-class PositionRead(BaseModel):
+class PositionFields(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -75,6 +88,10 @@ class PositionRead(BaseModel):
     conviction: Conviction
     created_at: datetime
     updated_at: datetime
+
+
+class PositionRead(PositionFields):
+    thesis: str | None
 
 
 class PositionWithWeight(PositionRead):

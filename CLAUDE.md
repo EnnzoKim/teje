@@ -23,7 +23,7 @@
 
 - 앱: Expo SDK 58 / RN 0.88 / TS / Expo Router, TanStack Query, Zustand, RHF+Zod, openapi-typescript
 - 서버: FastAPI + SQLAlchemy 2.0 + Alembic. 같은 코드로 API 서버와 SQS 워커 두 프로세스
-- DB: PostgreSQL (pgvector, pg_bigm). 핵심 테이블 6개: 포지션, 테제(1:1), 가정(테제 1:N), 이벤트, 스크랩, 매매 기록
+- DB: PostgreSQL (pgvector, pg_bigm). 핵심 테이블: 포지션, 테제(포지션 1:N, 고칠 때마다 줄을 쌓고 가장 최근 줄이 지금 테제), 이벤트, 스크랩, 매매 기록. 가정은 보류(2026-12-11)
 - AI: LangGraph, Claude Haiku 5.5(대량 추출·판정) / Sonnet 5.5(판단·작성) / Opus 5.5(프리모템·분기 회고), Voyage 임베딩, Langfuse
 - 시작 인프라: EC2 한 대 + Docker Compose (API, 워커, Postgres, Redis) + SQS/EventBridge/S3. 최종은 ECS/RDS, Terraform
 - 저장소: 앱·서버·인프라를 한 저장소에 (`mobile/`, `server/`, `infra/`). 1인 개발이고 API 타입을 함께 바꾸기 때문. Turborepo는 JS 패키지가 둘 이상 생길 때 도입
