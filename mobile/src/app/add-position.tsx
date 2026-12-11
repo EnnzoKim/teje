@@ -26,7 +26,7 @@ import {
   type PositionFormOutput,
 } from '@/lib/position-form';
 
-type TextField = Exclude<keyof PositionFormInput, 'conviction'>;
+type TextField = Exclude<keyof PositionFormInput, 'conviction' | 'quantity_later'>;
 
 const TEXT_FIELDS: TextField[] = ['ticker', 'quantity', 'avg_cost', 'target_weight', 'tolerance'];
 
@@ -145,13 +145,20 @@ export default function AddPositionScreen() {
       hide.remove();
     };
   }, []);
-  const { control, handleSubmit, setError, setValue, trigger, formState } = useForm<
+  const { control, handleSubmit, setError, setValue, clearErrors, trigger, formState } = useForm<
     PositionFormInput,
     unknown,
     PositionFormOutput
   >({
     resolver: zodResolver(positionFormSchema),
-    defaultValues: { ticker: '', quantity: '', avg_cost: '', target_weight: '', tolerance: '' },
+    defaultValues: {
+      ticker: '',
+      quantity_later: false,
+      quantity: '',
+      avg_cost: '',
+      target_weight: '',
+      tolerance: '',
+    },
   });
   const current = STEPS[step];
   const ticker = useWatch({ control, name: 'ticker' }).trim().toUpperCase();
@@ -178,11 +185,11 @@ export default function AddPositionScreen() {
   }
 
   function save() {
-    return handleSubmit((values) => {
+    return handleSubmit(({ quantity_later, ...body }) => {
       if (createPosition.isPending) {
         return;
       }
-      createPosition.mutate(values, { onSuccess: () => router.back(), onError: showSaveError });
+      createPosition.mutate(body, { onSuccess: () => router.back(), onError: showSaveError });
     })();
   }
 
@@ -204,9 +211,20 @@ export default function AddPositionScreen() {
       await save();
       return;
     }
+    if (current.fields.includes('quantity')) {
+      setValue('quantity_later', false);
+    }
     if (await trigger(current.fields)) {
       setStep(step + 1);
     }
+  }
+
+  function skipQuantity() {
+    setValue('quantity_later', true);
+    setValue('quantity', '');
+    setValue('avg_cost', '');
+    clearErrors(['quantity', 'avg_cost']);
+    setStep(step + 1);
   }
 
   return (
@@ -335,6 +353,15 @@ export default function AddPositionScreen() {
                     }
                     keyboardType="decimal-pad"
                   />
+                  <Text
+                    font="label1"
+                    color="fgMuted"
+                    align="center"
+                    paddingTop={1}
+                    accessibilityRole="link"
+                    onPress={skipQuantity}>
+                    수량은 나중에 입력할게요
+                  </Text>
                 </>
               </StepPane>
               <StepPane active={step === 2}>

@@ -4,13 +4,14 @@ import { useTheme } from '@coinbase/cds-mobile/hooks/useTheme';
 import { Box } from '@coinbase/cds-mobile/layout/Box';
 import { HStack } from '@coinbase/cds-mobile/layout/HStack';
 import { VStack } from '@coinbase/cds-mobile/layout/VStack';
+import { SectionHeader } from '@coinbase/cds-mobile/section-header/SectionHeader';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList } from 'react-native';
+import { SectionList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { usePositions } from '@/api/positions';
+import { hasQuantity, usePositions } from '@/api/positions';
 import { PositionCell } from '@/components/position-cell';
 import { BottomTabInset } from '@/constants/theme';
 
@@ -20,6 +21,11 @@ export default function PositionsScreen() {
   const insets = useSafeAreaInsets();
   const { data, isPending, isError, refetch } = usePositions();
   const [refreshing, setRefreshing] = useState(false);
+  const positions = data ?? [];
+  const sections = [
+    { title: '보유', data: positions.filter(hasQuantity) },
+    { title: '수량 미입력', data: positions.filter((position) => !hasQuantity(position)) },
+  ].filter((section) => section.data.length > 0);
 
   async function refresh() {
     setRefreshing(true);
@@ -63,15 +69,17 @@ export default function PositionsScreen() {
   }
 
   return (
-    <FlatList
+    <SectionList
       style={{ backgroundColor: theme.color.bg }}
       contentContainerStyle={{
         paddingTop: insets.top + 16,
         paddingBottom: insets.bottom + BottomTabInset + 32,
       }}
-      data={data}
+      sections={sections}
+      stickySectionHeadersEnabled={false}
       keyExtractor={(position) => position.id}
       renderItem={({ item }) => <PositionCell position={item} />}
+      renderSectionHeader={({ section }) => <SectionHeader title={section.title} />}
       ListHeaderComponent={
         <HStack alignItems="center" justifyContent="space-between" paddingX={3} paddingBottom={1}>
           <Text font="title1" accessibilityRole="header">
