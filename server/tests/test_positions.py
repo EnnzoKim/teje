@@ -1,6 +1,6 @@
 from decimal import Decimal
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import AsyncClient
@@ -259,3 +259,55 @@ async def test_thesis_requires_existing_position(session: AsyncSession) -> None:
 
     with pytest.raises(IntegrityError, match="fk_theses_position_id_positions"):
         await session.flush()
+
+
+async def thesis_bodies(session: AsyncSession, position_id: str) -> list[str]:
+    rows = await session.execute(select(Thesis.body).where(Thesis.position_id == UUID(position_id)))
+    return list(rows.scalars())
+
+
+async def test_create_position_stores_trimmed_thesis(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    response = await client.post("/positions", json=payload(thesis="  AI 전력 수요\n장기 성장  \n"))
+
+    assert response.status_code == 201
+    assert await thesis_bodies(session, response.json()["id"]) == ["AI 전력 수요\n장기 성장"]
+
+
+@pytest.mark.parametrize("overrides", [{}, {"thesis": None}, {"thesis": ""}, {"thesis": " \n\t "}])
+async def test_create_position_without_thesis_stores_no_thesis(
+    client: AsyncClient, session: AsyncSession, overrides: dict[str, str | None]
+) -> None:
+    response = await client.post("/positions", json=payload(**overrides))
+
+    assert response.status_code == 201
+    assert await thesis_bodies(session, response.json()["id"]) == []
+
+
+async def test_thesis_accepts_2000_characters_after_trimming(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    response = await client.post("/positions", json=payload(thesis="  " + "가" * 2000 + "\n"))
+
+    assert response.status_code == 201
+    assert await thesis_bodies(session, response.json()["id"]) == ["가" * 2000]
+
+
+async def test_thesis_over_2000_characters_returns_unprocessable(client: AsyncClient) -> None:
+    response = await client.post("/positions", json=payload(thesis="가" * 2001))
+
+    assert response.status_code == 422
+    assert (await client.get("/positions")).json() == []
+
+
+async def test_duplicate_ticker_does_not_store_thesis(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    await client.post("/positions", json=payload(thesis="first"))
+    before = await count_theses(session)
+
+    response = await client.post("/positions", json=payload(thesis="second"))
+
+    assert response.status_code == 409
+    assert await count_theses(session) == before

@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from teje.core.auth import CurrentUserId
 from teje.core.db import SessionDep
-from teje.positions.models import Position
+from teje.positions.models import Position, Thesis
 from teje.positions.schemas import PositionCreate, PositionRead, PositionWithWeight
 
 router = APIRouter(prefix="/positions", tags=["positions"])
@@ -16,9 +16,12 @@ UNIQUE_TICKER_CONSTRAINT = "uq_positions_user_id_ticker"
 async def create_position(
     payload: PositionCreate, session: SessionDep, user_id: CurrentUserId
 ) -> PositionRead:
-    position = Position(user_id=user_id, **payload.model_dump())
+    position = Position(user_id=user_id, **payload.model_dump(exclude={"thesis"}))
     session.add(position)
     try:
+        await session.flush()
+        if payload.thesis is not None:
+            session.add(Thesis(position_id=position.id, body=payload.thesis))
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
