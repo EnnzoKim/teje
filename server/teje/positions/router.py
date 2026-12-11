@@ -34,7 +34,8 @@ async def create_position(
 @router.get("")
 async def list_positions(session: SessionDep, user_id: CurrentUserId) -> list[PositionWithWeight]:
     cost = Position.quantity * Position.avg_cost
-    current_weight = func.round(cost / func.sum(cost).over() * 100, 2)
+    total_cost = func.nullif(func.sum(cost).over(), 0)
+    current_weight = func.coalesce(func.round(cost / total_cost * 100, 2), 0)
     rows = await session.execute(
         select(Position, current_weight)
         .where(Position.user_id == user_id)
