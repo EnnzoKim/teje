@@ -9,7 +9,8 @@ import { Tray } from '@coinbase/cds-mobile/overlays/tray/Tray';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
-import { ScrollView, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 
 import { ApiError } from '@/api/positions';
 import { type Stock, type StockSearchError, useStockSearch } from '@/api/stocks';
@@ -155,14 +156,11 @@ function StockSearch({ height, onSelect }: StockSearchProps) {
           keyboardType="ascii-capable"
         />
       </VStack>
-      <ScrollView
-        style={{ flex: 1 }}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets>
+      <KeyboardAwareScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
         <VStack paddingX={3} paddingBottom={4}>
           {renderStatus()}
         </VStack>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </VStack>
   );
 }
