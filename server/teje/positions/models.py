@@ -13,8 +13,11 @@ class Position(Base):
     __tablename__ = "positions"
     __table_args__ = (
         UniqueConstraint("user_id", "ticker"),
-        CheckConstraint("quantity > 0", name="quantity_positive"),
-        CheckConstraint("avg_cost > 0", name="avg_cost_positive"),
+        CheckConstraint("quantity >= 0", name="quantity_non_negative"),
+        CheckConstraint(
+            "(quantity > 0 AND avg_cost > 0) OR (quantity = 0 AND avg_cost = 0)",
+            name="avg_cost_matches_quantity",
+        ),
         CheckConstraint("target_weight > 0 AND target_weight <= 100", name="target_weight_range"),
         CheckConstraint("tolerance >= 0", name="tolerance_non_negative"),
         CheckConstraint("conviction IN ('low', 'medium', 'high')", name="conviction_valid"),
