@@ -39,10 +39,11 @@ const CONVICTION_TABS = [
 type FieldProps = Omit<TextInputProps, 'value' | 'onChangeText' | 'onBlur' | 'variant'> & {
   control: Control<PositionFormInput, unknown, PositionFormOutput>;
   name: TextField;
+  format?: (value: string) => string;
   inputRef?: (node: TextInputInstance | null) => void;
 };
 
-function Field({ control, name, helperText, inputRef, ...input }: FieldProps) {
+function Field({ control, name, helperText, format, inputRef, ...input }: FieldProps) {
   return (
     <Controller
       control={control}
@@ -54,7 +55,7 @@ function Field({ control, name, helperText, inputRef, ...input }: FieldProps) {
           labelFont="label1"
           labelColor="fg"
           value={field.value}
-          onChangeText={field.onChange}
+          onChangeText={(value) => field.onChange(format ? format(value) : value)}
           onBlur={field.onBlur}
           variant={fieldState.error ? 'negative' : undefined}
           helperText={fieldState.error?.message ?? helperText}
@@ -301,7 +302,8 @@ export default function AddPositionScreen() {
                     firstInputs.current[0] = node;
                   }}
                   label="티커"
-                  placeholder="예: IREN"
+                  placeholder="NVDA"
+                  format={(value) => value.toUpperCase()}
                   autoCapitalize="characters"
                   keyboardType="ascii-capable"
                   autoCorrect={false}

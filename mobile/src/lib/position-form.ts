@@ -19,9 +19,12 @@ const required = (message: string) => z.string().trim().min(1, message);
 export const CONVICTIONS = ['low', 'medium', 'high'] as const;
 
 export const positionFormSchema = z.object({
-  ticker: required('티커를 입력하세요')
-    .max(16, '티커는 16자까지 입력할 수 있습니다')
-    .regex(/^[A-Za-z0-9.-]+$/, '영문, 숫자, 마침표, 하이픈만 쓸 수 있습니다')
+  ticker: required('티커를 입력해 주세요. 예: NVDA')
+    .max(16, '티커가 너무 깁니다. 16자 이내로 입력해 주세요')
+    .regex(
+      /^[A-Za-z0-9.-]+$/,
+      '티커는 영문, 숫자, 마침표(.), 하이픈(-)으로 입력해 주세요. 예: BRK.B',
+    )
     .transform((value) => value.toUpperCase()),
   quantity: required('보유 수량을 입력하세요')
     .regex(decimal(12, 8), '숫자로 입력하세요 (정수 12자리, 소수 8자리까지)')
