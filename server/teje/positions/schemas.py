@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import (
@@ -11,6 +11,7 @@ from pydantic import (
     Field,
     PlainSerializer,
     StringConstraints,
+    model_validator,
 )
 
 
@@ -37,11 +38,19 @@ Ticker = Annotated[
 
 class PositionCreate(BaseModel):
     ticker: Ticker
-    quantity: Decimal = Field(gt=0, max_digits=20, decimal_places=8)
-    avg_cost: Decimal = Field(gt=0, max_digits=20, decimal_places=6)
+    quantity: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
+    avg_cost: Decimal = Field(ge=0, max_digits=20, decimal_places=6)
     target_weight: Decimal = Field(gt=0, le=100, max_digits=5, decimal_places=2)
     tolerance: Decimal = Field(ge=0, le=100, max_digits=5, decimal_places=2)
     conviction: Conviction
+
+    @model_validator(mode="after")
+    def avg_cost_matches_quantity(self) -> Self:
+        if self.quantity > 0 and self.avg_cost == 0:
+            raise ValueError("avg_cost must be greater than 0 when quantity is greater than 0")
+        if self.quantity == 0 and self.avg_cost != 0:
+            raise ValueError("avg_cost must be 0 when quantity is 0")
+        return self
 
 
 class PositionRead(BaseModel):

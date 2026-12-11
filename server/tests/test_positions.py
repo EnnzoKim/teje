@@ -102,3 +102,42 @@ async def test_current_weight_uses_cost_basis(client: AsyncClient) -> None:
     weights = {item["ticker"]: Decimal(item["current_weight"]) for item in response.json()}
     assert weights == {"AAA": Decimal("30"), "BBB": Decimal("50"), "CCC": Decimal("20")}
     assert sum(weights.values()) == Decimal("100")
+
+
+async def test_create_position_without_quantity(client: AsyncClient) -> None:
+    response = await client.post("/positions", json=payload(quantity="0", avg_cost="0"))
+
+    assert response.status_code == 201
+    assert response.json()["quantity"] == "0"
+    assert response.json()["avg_cost"] == "0"
+
+
+async def test_duplicate_ticker_without_quantity_returns_conflict(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="IREN"))
+
+    response = await client.post(
+        "/positions", json=payload(ticker="IREN", quantity="0", avg_cost="0")
+    )
+
+    assert response.status_code == 409
+
+
+async def test_positions_without_quantity_do_not_change_weights(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="AAA", quantity="10", avg_cost="30"))
+    await client.post("/positions", json=payload(ticker="WATCH", quantity="0", avg_cost="0"))
+    await client.post("/positions", json=payload(ticker="BBB", quantity="7", avg_cost="100"))
+
+    response = await client.get("/positions")
+
+    weights = {item["ticker"]: item["current_weight"] for item in response.json()}
+    assert weights == {"AAA": "30", "WATCH": "0", "BBB": "70"}
+
+
+async def test_weights_are_zero_when_no_position_has_quantity(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="AAA", quantity="0", avg_cost="0"))
+    await client.post("/positions", json=payload(ticker="BBB", quantity="0", avg_cost="0"))
+
+    response = await client.get("/positions")
+
+    assert response.status_code == 200
+    assert [item["current_weight"] for item in response.json()] == ["0", "0"]
