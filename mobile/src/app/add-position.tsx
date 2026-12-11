@@ -26,7 +26,7 @@ import {
   type PositionFormOutput,
 } from '@/lib/position-form';
 
-type TextField = Exclude<keyof PositionFormInput, 'conviction' | 'quantity_later'>;
+type TextField = Exclude<keyof PositionFormInput, 'conviction' | 'quantity_later' | 'target_later'>;
 
 const TEXT_FIELDS: TextField[] = ['ticker', 'quantity', 'avg_cost', 'target_weight', 'tolerance'];
 
@@ -156,6 +156,7 @@ export default function AddPositionScreen() {
       quantity_later: false,
       quantity: '',
       avg_cost: '',
+      target_later: false,
       target_weight: '',
       tolerance: '',
     },
@@ -185,7 +186,7 @@ export default function AddPositionScreen() {
   }
 
   function save() {
-    return handleSubmit(({ quantity_later, ...body }) => {
+    return handleSubmit(({ quantity_later, target_later, ...body }) => {
       if (createPosition.isPending) {
         return;
       }
@@ -214,6 +215,9 @@ export default function AddPositionScreen() {
     if (current.fields.includes('quantity')) {
       setValue('quantity_later', false);
     }
+    if (current.fields.includes('target_weight')) {
+      setValue('target_later', false);
+    }
     if (await trigger(current.fields)) {
       setStep(step + 1);
     }
@@ -224,6 +228,14 @@ export default function AddPositionScreen() {
     setValue('quantity', '');
     setValue('avg_cost', '');
     clearErrors(['quantity', 'avg_cost']);
+    setStep(step + 1);
+  }
+
+  function skipTarget() {
+    setValue('target_later', true);
+    setValue('target_weight', '');
+    setValue('tolerance', '');
+    clearErrors(['target_weight', 'tolerance']);
     setStep(step + 1);
   }
 
@@ -383,6 +395,15 @@ export default function AddPositionScreen() {
                     suffix="±%p"
                     keyboardType="decimal-pad"
                   />
+                  <Text
+                    font="label1"
+                    color="fgMuted"
+                    align="center"
+                    paddingTop={1}
+                    accessibilityRole="link"
+                    onPress={skipTarget}>
+                    목표 비중은 나중에 정할게요
+                  </Text>
                 </>
               </StepPane>
               <StepPane active={step === 3}>
