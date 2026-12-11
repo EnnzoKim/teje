@@ -1,9 +1,9 @@
 import { Button } from '@coinbase/cds-mobile/buttons/Button';
+import { ListCellFallback } from '@coinbase/cds-mobile/cells/ListCellFallback';
 import { useTheme } from '@coinbase/cds-mobile/hooks/useTheme';
 import { Box } from '@coinbase/cds-mobile/layout/Box';
 import { HStack } from '@coinbase/cds-mobile/layout/HStack';
 import { VStack } from '@coinbase/cds-mobile/layout/VStack';
-import { Spinner } from '@coinbase/cds-mobile/loaders/Spinner';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -30,9 +30,19 @@ export default function PositionsScreen() {
   function renderEmpty() {
     if (isPending) {
       return (
-        <Box alignItems="center" paddingTop={8}>
-          <Spinner size={3} />
-        </Box>
+        <VStack accessibilityLabel="포지션 불러오는 중">
+          {[0, 1, 2].map((row) => (
+            <ListCellFallback
+              key={row}
+              media="image"
+              title
+              description
+              detail
+              subdetail
+              disableRandomRectWidth
+            />
+          ))}
+        </VStack>
       );
     }
     if (isError) {
