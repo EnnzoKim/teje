@@ -1,16 +1,17 @@
 import { Button } from '@coinbase/cds-mobile/buttons/Button';
+import { ListCell } from '@coinbase/cds-mobile/cells/ListCell';
 import { TextInput, type TextInputProps } from '@coinbase/cds-mobile/controls/TextInput';
-import { IconButton } from '@coinbase/cds-mobile/buttons/IconButton';
-import { Box } from '@coinbase/cds-mobile/layout/Box';
+import { Icon } from '@coinbase/cds-mobile/icons/Icon';
 import { HStack } from '@coinbase/cds-mobile/layout/HStack';
 import { VStack } from '@coinbase/cds-mobile/layout/VStack';
 import { SegmentedTabs } from '@coinbase/cds-mobile/tabs/SegmentedTabs';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { ProgressBar } from '@coinbase/cds-mobile/visualizations/ProgressBar';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
-import { type Control, Controller, useForm } from 'react-hook-form';
+import { type Control, Controller, useForm, useWatch } from 'react-hook-form';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -21,6 +22,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, useCreatePosition } from '@/api/positions';
+import type { Stock } from '@/api/stocks';
+import { StockLogo } from '@/components/stock-logo';
+import { StockSearchTray } from '@/components/stock-search';
 import {
   positionFormSchema,
   type PositionFormInput,
@@ -117,20 +121,25 @@ function fieldsRejectedByServer(error: ApiError): TextField[] {
 
 export default function AddPositionScreen() {
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
   const createPosition = useCreatePosition();
   const [step, setStep] = useState(0);
+  const [manualTicker, setManualTicker] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [selected, setSelected] = useState<Stock | null>(null);
+  const afterSearch = useRef<(() => void) | null>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const firstInputs = useRef<(TextInputInstance | null)[]>([]);
 
   useEffect(() => {
-    const input = firstInputs.current[step];
+    const input = step === 0 && !manualTicker ? null : firstInputs.current[step];
     if (input) {
       input.focus();
     } else {
       Keyboard.dismiss();
     }
-  }, [step]);
+  }, [step, manualTicker]);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardWillShow', () => setKeyboardOpen(true));
@@ -140,7 +149,7 @@ export default function AddPositionScreen() {
       hide.remove();
     };
   }, []);
-  const { control, handleSubmit, setError, trigger, formState } = useForm<
+  const { control, handleSubmit, setError, setValue, trigger, formState } = useForm<
     PositionFormInput,
     unknown,
     PositionFormOutput
@@ -149,6 +158,8 @@ export default function AddPositionScreen() {
     defaultValues: { ticker: '', quantity: '', avg_cost: '', target_weight: '', tolerance: '' },
   });
   const current = STEPS[step];
+  const ticker = useWatch({ control, name: 'ticker' }).trim().toUpperCase();
+  const searching = step === 0 && !manualTicker;
   const isLast = step === STEPS.length - 1;
 
   function showSaveError(error: Error) {
@@ -179,6 +190,19 @@ export default function AddPositionScreen() {
     })();
   }
 
+  async function selectStock(stock: Stock) {
+    setSelected(stock);
+    setValue('ticker', stock.ticker);
+    const valid = await trigger('ticker');
+    afterSearch.current = valid ? null : () => setManualTicker(true);
+  }
+
+  function finishSearch() {
+    setSearchOpen(false);
+    afterSearch.current?.();
+    afterSearch.current = null;
+  }
+
   async function next() {
     if (isLast) {
       await save();
@@ -191,26 +215,26 @@ export default function AddPositionScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <VStack background="bg" flexGrow={1} style={{ paddingTop: insets.top }}>
-        <HStack alignItems="center" justifyContent="space-between" paddingX={2} paddingTop={1}>
-          <Box pointerEvents={step === 0 ? 'none' : 'auto'} style={{ opacity: step === 0 ? 0 : 1 }}>
-            <IconButton
-              name="backArrow"
-              transparent
-              accessibilityLabel="이전 단계"
-              accessibilityElementsHidden={step === 0}
-              disabled={createPosition.isPending}
-              onPress={() => setStep(step - 1)}
-            />
-          </Box>
-          <IconButton
-            name="close"
-            transparent
-            accessibilityLabel="종목 추가 닫기"
+      <Stack.Screen options={{ title: '', headerBackVisible: false }} />
+      {step > 0 && (
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button
+            icon="chevron.left"
+            accessibilityLabel="이전 단계"
             disabled={createPosition.isPending}
-            onPress={() => router.back()}
+            onPress={() => setStep(step - 1)}
           />
-        </HStack>
+        </Stack.Toolbar>
+      )}
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button
+          icon="xmark"
+          accessibilityLabel="종목 추가 닫기"
+          disabled={createPosition.isPending}
+          onPress={() => router.back()}
+        />
+      </Stack.Toolbar>
+      <VStack background="bg" flexGrow={1} style={{ paddingTop: headerHeight }}>
         <VStack paddingX={3} paddingTop={1}>
           <ProgressBar progress={(step + 1) / STEPS.length} />
         </VStack>
@@ -220,12 +244,61 @@ export default function AddPositionScreen() {
           keyboardDismissMode="interactive">
           <VStack gap={4} padding={3}>
             <VStack gap={1}>
+              {step > 0 && (
+                <HStack gap={1} alignItems="center">
+                  <StockLogo ticker={ticker} size={24} />
+                  <Text font="headline">{ticker}</Text>
+                </HStack>
+              )}
               <Text font="title1" accessibilityRole="header">
                 {current.title}
               </Text>
             </VStack>
             <VStack>
-              <StepPane active={step === 0}>
+              <StepPane active={searching}>
+                <>
+                  {selected?.ticker === ticker && (
+                    <ListCell
+                      spacingVariant="condensed"
+                      innerSpacing={{ paddingX: 0, marginX: 0 }}
+                      outerSpacing={{ paddingX: 0 }}
+                      media={<StockLogo ticker={selected.ticker} />}
+                      title={selected.ticker}
+                      description={selected.name}
+                    />
+                  )}
+                  <Button
+                    block
+                    variant={ticker ? 'secondary' : 'primary'}
+                    start={
+                      <Icon
+                        name="search"
+                        size="s"
+                        color={ticker ? 'fg' : 'fgInverse'}
+                        paddingEnd={1}
+                      />
+                    }
+                    onPress={() => setSearchOpen(true)}>
+                    {ticker ? '다른 종목 검색' : '종목 검색'}
+                  </Button>
+                  {formState.errors.ticker && (
+                    <Text font="label2" color="fgNegative">
+                      {formState.errors.ticker.message}
+                    </Text>
+                  )}
+                  <Text font="label1" color="fg" align="center" paddingTop={1}>
+                    찾는 종목이 없나요?{' '}
+                    <Text
+                      font="label1"
+                      color="fgMuted"
+                      accessibilityRole="link"
+                      onPress={() => setManualTicker(true)}>
+                      직접 입력
+                    </Text>
+                  </Text>
+                </>
+              </StepPane>
+              <StepPane active={step === 0 && manualTicker}>
                 <Field
                   control={control}
                   name="ticker"
@@ -238,6 +311,9 @@ export default function AddPositionScreen() {
                   keyboardType="ascii-capable"
                   autoCorrect={false}
                 />
+                <Button compact transparent onPress={() => setManualTicker(false)}>
+                  검색으로 찾기
+                </Button>
               </StepPane>
               <StepPane active={step === 1}>
                 <>
@@ -317,11 +393,14 @@ export default function AddPositionScreen() {
           paddingX={3}
           paddingY={2}
           style={keyboardOpen ? undefined : { paddingBottom: insets.bottom }}>
-          <Button block loading={createPosition.isPending} onPress={() => next()}>
-            {isLast ? '저장' : '다음'}
-          </Button>
+          {!(searching && ticker === '') && (
+            <Button block loading={createPosition.isPending} onPress={() => next()}>
+              {isLast ? '저장' : '다음'}
+            </Button>
+          )}
         </VStack>
       </VStack>
+      {searchOpen && <StockSearchTray onClose={finishSearch} onSelect={selectStock} />}
     </KeyboardAvoidingView>
   );
 }

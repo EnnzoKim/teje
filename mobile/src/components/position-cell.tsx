@@ -1,6 +1,7 @@
 import { ListCell } from '@coinbase/cds-mobile/cells/ListCell';
 
 import type { Position } from '@/api/positions';
+import { StockLogo } from '@/components/stock-logo';
 
 const CONVICTION_LABEL: Record<Position['conviction'], string> = {
   low: '낮음',
@@ -11,6 +12,7 @@ const CONVICTION_LABEL: Record<Position['conviction'], string> = {
 export function PositionCell({ position }: { position: Position }) {
   return (
     <ListCell
+      media={<StockLogo ticker={position.ticker} />}
       title={position.ticker}
       description={`목표 ${position.target_weight}% ±${position.tolerance}`}
       detail={`${position.current_weight}%`}
