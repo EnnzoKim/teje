@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -311,3 +312,57 @@ async def test_duplicate_ticker_does_not_store_thesis(
 
     assert response.status_code == 409
     assert await count_theses(session) == before
+
+
+async def test_create_position_returns_trimmed_thesis(client: AsyncClient) -> None:
+    response = await client.post("/positions", json=payload(thesis="  AI 전력 수요  "))
+
+    assert response.json()["thesis"] == "AI 전력 수요"
+
+
+@pytest.mark.parametrize("overrides", [{}, {"thesis": None}, {"thesis": " \n "}])
+async def test_create_position_without_thesis_returns_null(
+    client: AsyncClient, overrides: dict[str, str | None]
+) -> None:
+    response = await client.post("/positions", json=payload(**overrides))
+
+    assert response.status_code == 201
+    assert response.json()["thesis"] is None
+
+
+async def test_list_positions_returns_thesis(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="AAA", thesis="AI 전력 수요"))
+    await client.post("/positions", json=payload(ticker="BBB"))
+
+    listed = {item["ticker"]: item["thesis"] for item in (await client.get("/positions")).json()}
+
+    assert listed == {"AAA": "AI 전력 수요", "BBB": None}
+
+
+async def test_list_positions_returns_latest_thesis(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    created = await client.post("/positions", json=payload(ticker="AAA"))
+    await client.post("/positions", json=payload(ticker="BBB", thesis="other"))
+    position_id = UUID(created.json()["id"])
+    session.add_all(
+        [
+            Thesis(
+                position_id=position_id, body="newest", created_at=datetime(2026, 3, 1, tzinfo=UTC)
+            ),
+            Thesis(
+                position_id=position_id, body="oldest", created_at=datetime(2026, 1, 1, tzinfo=UTC)
+            ),
+            Thesis(
+                position_id=position_id, body="middle", created_at=datetime(2026, 2, 1, tzinfo=UTC)
+            ),
+        ]
+    )
+    await session.flush()
+
+    listed = (await client.get("/positions")).json()
+
+    assert [(item["ticker"], item["thesis"]) for item in listed] == [
+        ("AAA", "newest"),
+        ("BBB", "other"),
+    ]

@@ -76,7 +76,7 @@ class PositionCreate(BaseModel):
         return self
 
 
-class PositionRead(BaseModel):
+class PositionFields(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -88,6 +88,10 @@ class PositionRead(BaseModel):
     conviction: Conviction
     created_at: datetime
     updated_at: datetime
+
+
+class PositionRead(PositionFields):
+    thesis: str | None
 
 
 class PositionWithWeight(PositionRead):
