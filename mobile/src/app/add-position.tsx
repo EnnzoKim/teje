@@ -12,13 +12,8 @@ import { Stack, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Control, Controller, useForm, useWatch } from 'react-hook-form';
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  ScrollView,
-  StyleSheet,
-  type TextInputInstance,
-} from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, type TextInputInstance } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, useCreatePosition } from '@/api/positions';
@@ -44,10 +39,11 @@ const CONVICTION_TABS = [
 type FieldProps = Omit<TextInputProps, 'value' | 'onChangeText' | 'onBlur' | 'variant'> & {
   control: Control<PositionFormInput, unknown, PositionFormOutput>;
   name: TextField;
+  format?: (value: string) => string;
   inputRef?: (node: TextInputInstance | null) => void;
 };
 
-function Field({ control, name, helperText, inputRef, ...input }: FieldProps) {
+function Field({ control, name, helperText, format, inputRef, ...input }: FieldProps) {
   return (
     <Controller
       control={control}
@@ -59,7 +55,7 @@ function Field({ control, name, helperText, inputRef, ...input }: FieldProps) {
           labelFont="label1"
           labelColor="fg"
           value={field.value}
-          onChangeText={field.onChange}
+          onChangeText={(value) => field.onChange(format ? format(value) : value)}
           onBlur={field.onBlur}
           variant={fieldState.error ? 'negative' : undefined}
           helperText={fieldState.error?.message ?? helperText}
@@ -306,7 +302,8 @@ export default function AddPositionScreen() {
                     firstInputs.current[0] = node;
                   }}
                   label="티커"
-                  placeholder="예: IREN"
+                  placeholder="NVDA"
+                  format={(value) => value.toUpperCase()}
                   autoCapitalize="characters"
                   keyboardType="ascii-capable"
                   autoCorrect={false}
