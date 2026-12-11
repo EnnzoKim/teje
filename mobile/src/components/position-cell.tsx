@@ -14,7 +14,11 @@ export function PositionCell({ position }: { position: Position }) {
     <ListCell
       media={<StockLogo ticker={position.ticker} />}
       title={position.ticker}
-      description={`목표 ${position.target_weight}% ±${position.tolerance}`}
+      description={
+        position.target_weight !== null && position.tolerance !== null
+          ? `목표 ${position.target_weight}% ±${position.tolerance}`
+          : undefined
+      }
       detail={hasQuantity(position) ? `${position.current_weight}%` : undefined}
       subdetail={`확신 ${CONVICTION_LABEL[position.conviction]}`}
     />
