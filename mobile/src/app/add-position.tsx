@@ -24,11 +24,20 @@ import {
   positionFormSchema,
   type PositionFormInput,
   type PositionFormOutput,
+  THESIS_MAX_LENGTH,
 } from '@/lib/position-form';
 
 type TextField = Exclude<keyof PositionFormInput, 'conviction' | 'quantity_later' | 'target_later'>;
 
-const TEXT_FIELDS: TextField[] = ['ticker', 'quantity', 'avg_cost', 'target_weight', 'tolerance'];
+const SERVER_FIELDS: (keyof PositionFormInput)[] = [
+  'ticker',
+  'thesis',
+  'conviction',
+  'quantity',
+  'avg_cost',
+  'target_weight',
+  'tolerance',
+];
 
 const CONVICTION_TABS = [
   { id: 'low', label: '낮음' },
@@ -82,37 +91,29 @@ function StepPane({ active, children }: StepPaneProps) {
 
 const styles = StyleSheet.create({
   hidden: { height: 0, overflow: 'hidden' },
+  thesis: { minHeight: 120, maxHeight: 200, textAlignVertical: 'top' },
 });
 
 type Step = { title: string; fields: (keyof PositionFormInput)[] };
 
 const STEPS: Step[] = [
   { title: '어떤 종목인가요?', fields: ['ticker'] },
-  {
-    title: '얼마나 가지고 있나요?',
-    fields: ['quantity', 'avg_cost'],
-  },
-  {
-    title: '목표 비중을 정하세요',
-    fields: ['target_weight', 'tolerance'],
-  },
-  {
-    title: '얼마나 확신하나요?',
-    fields: ['conviction'],
-  },
+  { title: '왜 이 종목인가요?', fields: ['thesis', 'conviction'] },
+  { title: '얼마나 가지고 있나요?', fields: ['quantity', 'avg_cost'] },
+  { title: '목표 비중을 정하세요', fields: ['target_weight', 'tolerance'] },
 ];
 
 function stepOf(field: keyof PositionFormInput) {
   return STEPS.findIndex((step) => step.fields.includes(field));
 }
 
-function fieldsRejectedByServer(error: ApiError): TextField[] {
+function fieldsRejectedByServer(error: ApiError) {
   const detail = (error.body as { detail?: unknown } | undefined)?.detail;
   if (!Array.isArray(detail)) {
     return [];
   }
   const names = detail.map((item: { loc?: unknown[] }) => item.loc?.[1]);
-  return TEXT_FIELDS.filter((field) => names.includes(field));
+  return SERVER_FIELDS.filter((field) => names.includes(field));
 }
 
 export default function AddPositionScreen() {
@@ -153,6 +154,7 @@ export default function AddPositionScreen() {
     resolver: zodResolver(positionFormSchema),
     defaultValues: {
       ticker: '',
+      thesis: '',
       quantity_later: false,
       quantity: '',
       avg_cost: '',
@@ -208,15 +210,15 @@ export default function AddPositionScreen() {
   }
 
   async function next() {
-    if (isLast) {
-      await save();
-      return;
-    }
     if (current.fields.includes('quantity')) {
       setValue('quantity_later', false);
     }
     if (current.fields.includes('target_weight')) {
       setValue('target_later', false);
+    }
+    if (isLast) {
+      await save();
+      return;
     }
     if (await trigger(current.fields)) {
       setStep(step + 1);
@@ -236,7 +238,7 @@ export default function AddPositionScreen() {
     setValue('target_weight', '');
     setValue('tolerance', '');
     clearErrors(['target_weight', 'tolerance']);
-    setStep(step + 1);
+    return save();
   }
 
   return (
@@ -346,9 +348,45 @@ export default function AddPositionScreen() {
                 <>
                   <Field
                     control={control}
+                    name="thesis"
+                    label="매수 이유 (선택)"
+                    placeholder="한두 문장이면 충분해요"
+                    multiline
+                    maxLength={THESIS_MAX_LENGTH}
+                    style={styles.thesis}
+                  />
+                  <Controller
+                    control={control}
+                    name="conviction"
+                    render={({ field, fieldState }) => (
+                      <VStack gap={1}>
+                        <Text font="headline" accessibilityRole="header">
+                          얼마나 확신하나요?
+                        </Text>
+                        <SegmentedTabs
+                          accessibilityLabel="확신도"
+                          equalWidth
+                          tabs={[...CONVICTION_TABS]}
+                          activeTab={CONVICTION_TABS.find((tab) => tab.id === field.value) ?? null}
+                          onChange={(tab) => field.onChange(tab?.id)}
+                        />
+                        {fieldState.error && (
+                          <Text font="label2" color="fgNegative">
+                            {fieldState.error.message}
+                          </Text>
+                        )}
+                      </VStack>
+                    )}
+                  />
+                </>
+              </StepPane>
+              <StepPane active={step === 2}>
+                <>
+                  <Field
+                    control={control}
                     name="quantity"
                     inputRef={(node) => {
-                      firstInputs.current[1] = node;
+                      firstInputs.current[2] = node;
                     }}
                     label="보유 수량"
                     suffix="주"
@@ -376,13 +414,13 @@ export default function AddPositionScreen() {
                   </Text>
                 </>
               </StepPane>
-              <StepPane active={step === 2}>
+              <StepPane active={step === 3}>
                 <>
                   <Field
                     control={control}
                     name="target_weight"
                     inputRef={(node) => {
-                      firstInputs.current[2] = node;
+                      firstInputs.current[3] = node;
                     }}
                     label="목표 비중"
                     suffix="%"
@@ -405,28 +443,6 @@ export default function AddPositionScreen() {
                     목표 비중은 나중에 정할게요
                   </Text>
                 </>
-              </StepPane>
-              <StepPane active={step === 3}>
-                <Controller
-                  control={control}
-                  name="conviction"
-                  render={({ field, fieldState }) => (
-                    <VStack gap={1}>
-                      <SegmentedTabs
-                        accessibilityLabel="확신도"
-                        equalWidth
-                        tabs={[...CONVICTION_TABS]}
-                        activeTab={CONVICTION_TABS.find((tab) => tab.id === field.value) ?? null}
-                        onChange={(tab) => field.onChange(tab?.id)}
-                      />
-                      {fieldState.error && (
-                        <Text font="label2" color="fgNegative">
-                          {fieldState.error.message}
-                        </Text>
-                      )}
-                    </VStack>
-                  )}
-                />
               </StepPane>
             </VStack>
             {formState.errors.root && (

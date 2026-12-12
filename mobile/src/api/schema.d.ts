@@ -93,6 +93,8 @@ export interface components {
             /** Tolerance */
             tolerance?: number | string | null;
             conviction: components["schemas"]["Conviction"];
+            /** Thesis */
+            thesis?: string | null;
         };
         /** PositionRead */
         PositionRead: {
@@ -122,6 +124,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Thesis */
+            thesis: string | null;
         };
         /** PositionWithWeight */
         PositionWithWeight: {
@@ -151,6 +155,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Thesis */
+            thesis: string | null;
             /** Current Weight */
             current_weight: string;
         };
