@@ -27,17 +27,9 @@ import {
   THESIS_MAX_LENGTH,
 } from '@/lib/position-form';
 
-type TextField = Exclude<keyof PositionFormInput, 'conviction' | 'quantity_later' | 'target_later'>;
+type TextField = Exclude<keyof PositionFormInput, 'conviction'>;
 
-const SERVER_FIELDS: (keyof PositionFormInput)[] = [
-  'ticker',
-  'thesis',
-  'conviction',
-  'quantity',
-  'avg_cost',
-  'target_weight',
-  'tolerance',
-];
+const SERVER_FIELDS: (keyof PositionFormInput)[] = ['ticker', 'thesis', 'conviction'];
 
 type FieldProps = Omit<TextInputProps, 'value' | 'onChangeText' | 'onBlur' | 'variant'> & {
   control: Control<PositionFormInput, unknown, PositionFormOutput>;
@@ -96,8 +88,6 @@ type Step = { title: string; fields: (keyof PositionFormInput)[] };
 const STEPS: Step[] = [
   { title: '어떤 종목인가요?', fields: ['ticker'] },
   { title: '왜 이 종목인가요?', fields: ['thesis', 'conviction'] },
-  { title: '얼마나 가지고 있나요?', fields: ['quantity', 'avg_cost'] },
-  { title: '목표 비중을 정하세요', fields: ['target_weight', 'tolerance'] },
 ];
 
 function stepOf(field: keyof PositionFormInput) {
@@ -142,7 +132,7 @@ export default function AddPositionScreen() {
       hide.remove();
     };
   }, []);
-  const { control, handleSubmit, setError, setValue, clearErrors, trigger, formState } = useForm<
+  const { control, handleSubmit, setError, setValue, trigger, formState } = useForm<
     PositionFormInput,
     unknown,
     PositionFormOutput
@@ -152,12 +142,6 @@ export default function AddPositionScreen() {
       ticker: '',
       thesis: '',
       conviction: 'medium',
-      quantity_later: false,
-      quantity: '',
-      avg_cost: '',
-      target_later: false,
-      target_weight: '',
-      tolerance: '',
     },
   });
   const current = STEPS[step];
@@ -185,7 +169,7 @@ export default function AddPositionScreen() {
   }
 
   function save() {
-    return handleSubmit(({ quantity_later, target_later, ...body }) => {
+    return handleSubmit((body) => {
       if (createPosition.isPending) {
         return;
       }
@@ -211,12 +195,6 @@ export default function AddPositionScreen() {
   }
 
   async function next() {
-    if (current.fields.includes('quantity')) {
-      setValue('quantity_later', false);
-    }
-    if (current.fields.includes('target_weight')) {
-      setValue('target_later', false);
-    }
     if (isLast) {
       await save();
       return;
@@ -224,22 +202,6 @@ export default function AddPositionScreen() {
     if (await trigger(current.fields)) {
       setStep(step + 1);
     }
-  }
-
-  function skipQuantity() {
-    setValue('quantity_later', true);
-    setValue('quantity', '');
-    setValue('avg_cost', '');
-    clearErrors(['quantity', 'avg_cost']);
-    setStep(step + 1);
-  }
-
-  function skipTarget() {
-    setValue('target_later', true);
-    setValue('target_weight', '');
-    setValue('tolerance', '');
-    clearErrors(['target_weight', 'tolerance']);
-    return save();
   }
 
   return (
@@ -372,70 +334,6 @@ export default function AddPositionScreen() {
                       </VStack>
                     )}
                   />
-                </>
-              </StepPane>
-              <StepPane active={step === 2}>
-                <>
-                  <Field
-                    control={control}
-                    name="quantity"
-                    inputRef={(node) => {
-                      firstInputs.current[2] = node;
-                    }}
-                    label="보유 수량"
-                    suffix="주"
-                    keyboardType="decimal-pad"
-                  />
-                  <Field
-                    control={control}
-                    name="avg_cost"
-                    label="평균 단가"
-                    start={
-                      <Text font="body" color="fgMuted" paddingStart={2}>
-                        $
-                      </Text>
-                    }
-                    keyboardType="decimal-pad"
-                  />
-                  <Text
-                    font="label1"
-                    color="fgMuted"
-                    align="center"
-                    paddingTop={1}
-                    accessibilityRole="link"
-                    onPress={skipQuantity}>
-                    수량은 나중에 입력할게요
-                  </Text>
-                </>
-              </StepPane>
-              <StepPane active={step === 3}>
-                <>
-                  <Field
-                    control={control}
-                    name="target_weight"
-                    inputRef={(node) => {
-                      firstInputs.current[3] = node;
-                    }}
-                    label="목표 비중"
-                    suffix="%"
-                    keyboardType="decimal-pad"
-                  />
-                  <Field
-                    control={control}
-                    name="tolerance"
-                    label="허용 범위"
-                    suffix="±%p"
-                    keyboardType="decimal-pad"
-                  />
-                  <Text
-                    font="label1"
-                    color="fgMuted"
-                    align="center"
-                    paddingTop={1}
-                    accessibilityRole="link"
-                    onPress={skipTarget}>
-                    목표 비중은 나중에 정할게요
-                  </Text>
                 </>
               </StepPane>
             </VStack>
