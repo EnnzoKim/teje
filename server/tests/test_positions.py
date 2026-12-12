@@ -419,3 +419,67 @@ async def test_list_positions_returns_name(client: AsyncClient) -> None:
         ("AAA", "AAA CORP"),
         ("BBB", None),
     ]
+
+
+async def create(client: AsyncClient, **overrides: Any) -> str:
+    response = await client.post("/positions", json=payload(**overrides))
+    assert response.status_code == 201
+    return str(response.json()["id"])
+
+
+async def other_users_position(session: AsyncSession) -> UUID:
+    position = Position(
+        user_id=uuid4(),
+        ticker="OTHER",
+        quantity=Decimal("100"),
+        avg_cost=Decimal("100"),
+        conviction="high",
+    )
+    session.add(position)
+    await session.flush()
+    session.add(Thesis(position_id=position.id, body="theirs"))
+    await session.flush()
+    return position.id
+
+
+async def test_get_position_matches_list_item(client: AsyncClient, session: AsyncSession) -> None:
+    await other_users_position(session)
+    await create(client, ticker="AAA", quantity="10", avg_cost="30")
+    position_id = await create(
+        client, ticker="BBB", name="BBB CORP", quantity="7", avg_cost="100", thesis="AI 전력 수요"
+    )
+    listed = {item["id"]: item for item in (await client.get("/positions")).json()}
+
+    response = await client.get(f"/positions/{position_id}")
+
+    assert response.status_code == 200
+    assert response.json() == listed[position_id]
+    assert response.json()["current_weight"] == "70"
+    assert response.json()["name"] == "BBB CORP"
+    assert response.json()["thesis"] == "AI 전력 수요"
+
+
+async def test_get_position_without_thesis_or_quantity(client: AsyncClient) -> None:
+    position_id = await create(client, quantity="0", avg_cost="0")
+
+    response = await client.get(f"/positions/{position_id}")
+
+    assert response.status_code == 200
+    assert response.json()["thesis"] is None
+    assert response.json()["current_weight"] == "0"
+
+
+async def test_missing_position_returns_not_found(client: AsyncClient) -> None:
+    missing = uuid4()
+
+    assert (await client.get(f"/positions/{missing}")).status_code == 404
+
+
+async def test_other_users_position_returns_not_found(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    theirs = await other_users_position(session)
+
+    assert (await client.get(f"/positions/{theirs}")).status_code == 404
+    assert await thesis_bodies(session, str(theirs)) == ["theirs"]
+    assert await session.get(Position, theirs) is not None
