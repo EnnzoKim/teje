@@ -366,3 +366,56 @@ async def test_list_positions_returns_latest_thesis(
         ("AAA", "newest"),
         ("BBB", "other"),
     ]
+
+
+async def stored_name(session: AsyncSession, position_id: str) -> str | None:
+    rows = await session.execute(select(Position.name).where(Position.id == UUID(position_id)))
+    return rows.scalar_one()
+
+
+async def test_create_position_stores_trimmed_name(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    response = await client.post("/positions", json=payload(name="  IREN LTD \n"))
+
+    assert response.status_code == 201
+    assert response.json()["name"] == "IREN LTD"
+    assert await stored_name(session, response.json()["id"]) == "IREN LTD"
+
+
+@pytest.mark.parametrize("overrides", [{}, {"name": None}, {"name": ""}, {"name": " \n\t "}])
+async def test_create_position_without_name_stores_null(
+    client: AsyncClient, session: AsyncSession, overrides: dict[str, str | None]
+) -> None:
+    response = await client.post("/positions", json=payload(**overrides))
+
+    assert response.status_code == 201
+    assert "name" in response.json()
+    assert response.json()["name"] is None
+    assert await stored_name(session, response.json()["id"]) is None
+
+
+async def test_name_accepts_200_characters_after_trimming(client: AsyncClient) -> None:
+    response = await client.post("/positions", json=payload(name="  " + "가" * 200 + "\n"))
+
+    assert response.status_code == 201
+    assert response.json()["name"] == "가" * 200
+
+
+async def test_name_over_200_characters_returns_unprocessable(client: AsyncClient) -> None:
+    response = await client.post("/positions", json=payload(name="A" * 201))
+
+    assert response.status_code == 422
+    assert (await client.get("/positions")).json() == []
+
+
+async def test_list_positions_returns_name(client: AsyncClient) -> None:
+    await client.post("/positions", json=payload(ticker="AAA", name="AAA CORP"))
+    await client.post("/positions", json=payload(ticker="BBB"))
+
+    listed = (await client.get("/positions")).json()
+
+    assert [(item["ticker"], item["name"]) for item in listed] == [
+        ("AAA", "AAA CORP"),
+        ("BBB", None),
+    ]
