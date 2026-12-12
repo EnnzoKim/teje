@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import ScalarSelect, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute, aliased
+from sqlalchemy.orm import InstrumentedAttribute
 
 from teje.core.auth import CurrentUserId
 from teje.core.db import SessionDep
@@ -13,7 +13,6 @@ from teje.positions.schemas import (
     PositionCreate,
     PositionFields,
     PositionRead,
-    PositionWithWeight,
     ThesisUpdate,
 )
 
@@ -38,39 +37,22 @@ def latest_thesis_body(position_id: InstrumentedAttribute[UUID] | UUID) -> Scala
 
 async def load_positions(
     session: AsyncSession, user_id: UUID, position_id: UUID | None = None
-) -> list[PositionWithWeight]:
-    cost = Position.quantity * Position.avg_cost
-    total_cost = func.nullif(func.sum(cost).over(), 0)
-    current_weight = func.coalesce(func.round(cost / total_cost * 100, 2), 0)
-    weighted = (
-        select(
-            Position,
-            current_weight.label("current_weight"),
-            latest_thesis_body(Position.id).label("thesis"),
-        )
+) -> list[PositionRead]:
+    query = (
+        select(Position, latest_thesis_body(Position.id))
         .where(Position.user_id == user_id)
-        .subquery()
-    )
-    position = aliased(Position, weighted)
-    query = select(position, weighted.c.current_weight, weighted.c.thesis).order_by(
-        position.created_at, position.id
+        .order_by(Position.created_at, Position.id)
     )
     if position_id is not None:
-        query = query.where(position.id == position_id)
+        query = query.where(Position.id == position_id)
     rows = await session.execute(query)
     return [
-        PositionWithWeight(
-            **PositionFields.model_validate(row).model_dump(),
-            thesis=thesis,
-            current_weight=weight,
-        )
-        for row, weight, thesis in rows
+        PositionRead(**PositionFields.model_validate(position).model_dump(), thesis=thesis)
+        for position, thesis in rows
     ]
 
 
-async def load_position(
-    session: AsyncSession, user_id: UUID, position_id: UUID
-) -> PositionWithWeight:
+async def load_position(session: AsyncSession, user_id: UUID, position_id: UUID) -> PositionRead:
     positions = await load_positions(session, user_id, position_id)
     if not positions:
         raise not_found()
@@ -102,21 +84,21 @@ async def create_position(
 
 
 @router.get("")
-async def list_positions(session: SessionDep, user_id: CurrentUserId) -> list[PositionWithWeight]:
+async def list_positions(session: SessionDep, user_id: CurrentUserId) -> list[PositionRead]:
     return await load_positions(session, user_id)
 
 
 @router.get("/{position_id}")
 async def get_position(
     position_id: UUID, session: SessionDep, user_id: CurrentUserId
-) -> PositionWithWeight:
+) -> PositionRead:
     return await load_position(session, user_id, position_id)
 
 
 @router.put("/{position_id}/thesis")
 async def replace_thesis(
     position_id: UUID, payload: ThesisUpdate, session: SessionDep, user_id: CurrentUserId
-) -> PositionWithWeight:
+) -> PositionRead:
     owned = await session.execute(
         select(Position.id)
         .where(Position.id == position_id, Position.user_id == user_id)
