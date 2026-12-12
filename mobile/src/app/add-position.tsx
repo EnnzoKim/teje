@@ -1,5 +1,4 @@
 import { Button } from '@coinbase/cds-mobile/buttons/Button';
-import { ListCell } from '@coinbase/cds-mobile/cells/ListCell';
 import { TextInput, type TextInputProps } from '@coinbase/cds-mobile/controls/TextInput';
 import { Icon } from '@coinbase/cds-mobile/icons/Icon';
 import { HStack } from '@coinbase/cds-mobile/layout/HStack';
@@ -19,7 +18,7 @@ import { ApiError, useCreatePosition } from '@/api/positions';
 import type { Stock } from '@/api/stocks';
 import { ConvictionPicker } from '@/components/conviction';
 import { StockLogo } from '@/components/stock-logo';
-import { StockSearchTray } from '@/components/stock-search';
+import { StockSearchTray, StockSummary } from '@/components/stock-search';
 import {
   positionFormSchema,
   type PositionFormInput,
@@ -284,14 +283,7 @@ export default function AddPositionScreen() {
               <StepPane active={searching}>
                 <>
                   {selected?.ticker === ticker && (
-                    <ListCell
-                      spacingVariant="condensed"
-                      innerSpacing={{ paddingX: 0, marginX: 0 }}
-                      outerSpacing={{ paddingX: 0 }}
-                      media={<StockLogo ticker={selected.ticker} />}
-                      title={selected.ticker}
-                      description={selected.name}
-                    />
+                    <StockSummary stock={selected} />
                   )}
                   <Button
                     block

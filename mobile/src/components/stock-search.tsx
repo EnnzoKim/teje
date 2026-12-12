@@ -1,16 +1,22 @@
 import { Button } from '@coinbase/cds-mobile/buttons/Button';
 import { TextInput } from '@coinbase/cds-mobile/controls/TextInput';
+import { useTheme } from '@coinbase/cds-mobile/hooks/useTheme';
 import { Icon } from '@coinbase/cds-mobile/icons/Icon';
 import { Fallback } from '@coinbase/cds-mobile/layout/Fallback';
 import { HStack } from '@coinbase/cds-mobile/layout/HStack';
 import { VStack } from '@coinbase/cds-mobile/layout/VStack';
-import { Pressable } from '@coinbase/cds-mobile/system/Pressable';
 import { Tray } from '@coinbase/cds-mobile/overlays/tray/Tray';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Pressable, useWindowDimensions } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { ApiError } from '@/api/positions';
 import { type Stock, type StockSearchError, useStockSearch } from '@/api/stocks';
@@ -165,20 +171,52 @@ function StockSearch({ height, onSelect }: StockSearchProps) {
   );
 }
 
+export function StockSummary({ stock }: { stock: Stock }) {
+  return (
+    <HStack gap={1.5} paddingY={1.5} alignItems="center">
+      <StockLogo ticker={stock.ticker} />
+      <VStack flexGrow={1} flexShrink={1}>
+        <Text font="headline">{stock.ticker}</Text>
+        <Text font="label2" color="fgMuted" numberOfLines={1}>
+          {stock.name}
+        </Text>
+      </VStack>
+    </HStack>
+  );
+}
+
 type StockRowProps = { stock: Stock; onPress: () => void };
 
 function StockRow({ stock, onPress }: StockRowProps) {
+  const theme = useTheme();
+  const pressed = useSharedValue(0);
+  const inset = theme.space[1.5];
+  const feedback = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      pressed.get(),
+      [0, 1],
+      [theme.color.bg, theme.color.bgSecondary],
+    ),
+    transform: [{ scale: 1 - 0.02 * pressed.get() }],
+  }));
+
   return (
-    <Pressable background="bg" onPress={onPress}>
-      <HStack gap={1.5} paddingY={1.5} alignItems="center">
-        <StockLogo ticker={stock.ticker} />
-        <VStack flexGrow={1} flexShrink={1}>
-          <Text font="headline">{stock.ticker}</Text>
-          <Text font="label2" color="fgMuted" numberOfLines={1}>
-            {stock.name}
-          </Text>
-        </VStack>
-      </HStack>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      onPressIn={() => pressed.set(withTiming(1, { duration: 120 }))}
+      onPressOut={() => pressed.set(withTiming(0, { duration: 240 }))}>
+      <Animated.View
+        style={[
+          {
+            marginHorizontal: -inset,
+            paddingHorizontal: inset,
+            borderRadius: theme.borderRadius[300],
+          },
+          feedback,
+        ]}>
+        <StockSummary stock={stock} />
+      </Animated.View>
     </Pressable>
   );
 }
