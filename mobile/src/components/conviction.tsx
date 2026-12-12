@@ -25,8 +25,8 @@ export const CONVICTION_LABEL: Record<Conviction, string> = {
 };
 
 const METER = {
-  s: { width: 28, stroke: 3, needle: false },
-  l: { width: 52, stroke: 5.5, needle: true },
+  s: { width: 36, stroke: 4, needle: 1.6 },
+  l: { width: 52, stroke: 5.5, needle: 2 },
 };
 
 const styles = StyleSheet.create({
@@ -41,7 +41,7 @@ export function ConvictionMeter({ level, size = 's' }: ConvictionMeterProps) {
   const { width, stroke, needle } = METER[size];
   const fraction = (CONVICTIONS.indexOf(level) + 1) / CONVICTIONS.length;
   const angle = Math.PI * (1 - fraction);
-  const pivot = needle ? width * 0.065 : 0;
+  const pivot = width * 0.065;
   const center = width / 2;
   const baseline = center;
   const radius = center - stroke / 2;
@@ -68,20 +68,16 @@ export function ConvictionMeter({ level, size = 's' }: ConvictionMeterProps) {
         strokeWidth={stroke}
         fill="none"
       />
-      {needle && (
-        <>
-          <Line
-            x1={center}
-            y1={baseline}
-            x2={needleX}
-            y2={needleY}
-            stroke={theme.color.bgPrimary}
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-          <Circle cx={center} cy={baseline} r={pivot} fill={theme.color.bgPrimary} />
-        </>
-      )}
+      <Line
+        x1={center}
+        y1={baseline}
+        x2={needleX}
+        y2={needleY}
+        stroke={theme.color.bgPrimary}
+        strokeWidth={needle}
+        strokeLinecap="round"
+      />
+      <Circle cx={center} cy={baseline} r={pivot} fill={theme.color.bgPrimary} />
     </Svg>
   );
 }

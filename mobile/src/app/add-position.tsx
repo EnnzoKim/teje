@@ -1,14 +1,14 @@
 import { Button } from '@coinbase/cds-mobile/buttons/Button';
-import { ListCell } from '@coinbase/cds-mobile/cells/ListCell';
+import { IconButton } from '@coinbase/cds-mobile/buttons/IconButton';
 import { TextInput, type TextInputProps } from '@coinbase/cds-mobile/controls/TextInput';
 import { Icon } from '@coinbase/cds-mobile/icons/Icon';
+import { Box } from '@coinbase/cds-mobile/layout/Box';
 import { HStack } from '@coinbase/cds-mobile/layout/HStack';
 import { VStack } from '@coinbase/cds-mobile/layout/VStack';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { ProgressBar } from '@coinbase/cds-mobile/visualizations/ProgressBar';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Stack, useRouter } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
 import { type Control, Controller, useForm, useWatch } from 'react-hook-form';
 import { Keyboard, ScrollView, StyleSheet, type TextInputInstance } from 'react-native';
@@ -19,7 +19,7 @@ import { ApiError, useCreatePosition } from '@/api/positions';
 import type { Stock } from '@/api/stocks';
 import { ConvictionPicker } from '@/components/conviction';
 import { StockLogo } from '@/components/stock-logo';
-import { StockSearchTray } from '@/components/stock-search';
+import { StockSearchTray, StockSummary } from '@/components/stock-search';
 import {
   positionFormSchema,
   type PositionFormInput,
@@ -88,6 +88,9 @@ const styles = StyleSheet.create({
   thesis: { minHeight: 120, maxHeight: 200, textAlignVertical: 'top' },
 });
 
+const HEADER_PADDING = 8;
+const HEADER_HEIGHT = 56;
+
 type Step = { title: string; fields: (keyof PositionFormInput)[] };
 
 const STEPS: Step[] = [
@@ -112,7 +115,6 @@ function fieldsRejectedByServer(error: ApiError) {
 
 export default function AddPositionScreen() {
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
   const router = useRouter();
   const createPosition = useCreatePosition();
   const [step, setStep] = useState(0);
@@ -149,6 +151,7 @@ export default function AddPositionScreen() {
     defaultValues: {
       ticker: '',
       thesis: '',
+      conviction: 'medium',
       quantity_later: false,
       quantity: '',
       avg_cost: '',
@@ -186,7 +189,11 @@ export default function AddPositionScreen() {
       if (createPosition.isPending) {
         return;
       }
-      createPosition.mutate(body, { onSuccess: () => router.back(), onError: showSaveError });
+      const name = selected?.ticker === body.ticker ? selected.name : null;
+      createPosition.mutate(
+        { ...body, name },
+        { onSuccess: () => router.back(), onError: showSaveError },
+      );
     })();
   }
 
@@ -237,26 +244,32 @@ export default function AddPositionScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <Stack.Screen options={{ title: '', headerBackVisible: false }} />
-      {step > 0 && (
-        <Stack.Toolbar placement="left">
-          <Stack.Toolbar.Button
-            icon="chevron.left"
-            accessibilityLabel="이전 단계"
+      <Stack.Screen options={{ headerShown: false }} />
+      <VStack background="bg" flexGrow={1}>
+        <HStack
+          alignItems="center"
+          justifyContent="space-between"
+          paddingX={3}
+          style={{ paddingTop: insets.top + HEADER_PADDING, height: insets.top + HEADER_HEIGHT }}>
+          {step > 0 ? (
+            <IconButton
+              name="backArrow"
+              variant="secondary"
+              accessibilityLabel="이전 단계"
+              disabled={createPosition.isPending}
+              onPress={() => setStep(step - 1)}
+            />
+          ) : (
+            <Box />
+          )}
+          <IconButton
+            name="close"
+            variant="secondary"
+            accessibilityLabel="종목 추가 닫기"
             disabled={createPosition.isPending}
-            onPress={() => setStep(step - 1)}
+            onPress={() => router.back()}
           />
-        </Stack.Toolbar>
-      )}
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          icon="xmark"
-          accessibilityLabel="종목 추가 닫기"
-          disabled={createPosition.isPending}
-          onPress={() => router.back()}
-        />
-      </Stack.Toolbar>
-      <VStack background="bg" flexGrow={1} style={{ paddingTop: headerHeight }}>
+        </HStack>
         <VStack paddingX={3} paddingTop={1}>
           <ProgressBar progress={(step + 1) / STEPS.length} />
         </VStack>
@@ -280,14 +293,7 @@ export default function AddPositionScreen() {
               <StepPane active={searching}>
                 <>
                   {selected?.ticker === ticker && (
-                    <ListCell
-                      spacingVariant="condensed"
-                      innerSpacing={{ paddingX: 0, marginX: 0 }}
-                      outerSpacing={{ paddingX: 0 }}
-                      media={<StockLogo ticker={selected.ticker} />}
-                      title={selected.ticker}
-                      description={selected.name}
-                    />
+                    <StockSummary stock={selected} />
                   )}
                   <Button
                     block
@@ -449,7 +455,13 @@ export default function AddPositionScreen() {
           )}
         </VStack>
       </VStack>
-      {searchOpen && <StockSearchTray onClose={finishSearch} onSelect={selectStock} />}
+      {searchOpen && (
+        <StockSearchTray
+          topOffset={insets.top + HEADER_HEIGHT}
+          onClose={finishSearch}
+          onSelect={selectStock}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }

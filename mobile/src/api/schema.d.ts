@@ -84,6 +84,8 @@ export interface components {
         PositionCreate: {
             /** Ticker */
             ticker: string;
+            /** Name */
+            name?: string | null;
             /** Quantity */
             quantity: number | string;
             /** Avg Cost */
@@ -105,6 +107,8 @@ export interface components {
             id: string;
             /** Ticker */
             ticker: string;
+            /** Name */
+            name: string | null;
             /** Quantity */
             quantity: string;
             /** Avg Cost */
@@ -136,6 +140,8 @@ export interface components {
             id: string;
             /** Ticker */
             ticker: string;
+            /** Name */
+            name: string | null;
             /** Quantity */
             quantity: string;
             /** Avg Cost */
