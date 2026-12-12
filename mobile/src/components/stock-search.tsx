@@ -7,7 +7,6 @@ import { HStack } from '@coinbase/cds-mobile/layout/HStack';
 import { VStack } from '@coinbase/cds-mobile/layout/VStack';
 import { Tray } from '@coinbase/cds-mobile/overlays/tray/Tray';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import { Pressable, useWindowDimensions } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -44,13 +43,14 @@ function searchErrorMessage(error: Error) {
 type StockSearchProps = { height: number; onSelect: (stock: Stock) => void };
 
 type StockSearchTrayProps = {
+  topOffset: number;
   onClose: () => void;
   onSelect: (stock: Stock) => Promise<void>;
 };
 
-export function StockSearchTray({ onClose, onSelect }: StockSearchTrayProps) {
+export function StockSearchTray({ topOffset, onClose, onSelect }: StockSearchTrayProps) {
   const { height } = useWindowDimensions();
-  const sheetHeight = height - useHeaderHeight();
+  const sheetHeight = height - topOffset;
 
   return (
     <Tray
