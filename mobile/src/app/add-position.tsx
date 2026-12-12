@@ -186,7 +186,11 @@ export default function AddPositionScreen() {
       if (createPosition.isPending) {
         return;
       }
-      createPosition.mutate(body, { onSuccess: () => router.back(), onError: showSaveError });
+      const name = selected?.ticker === body.ticker ? selected.name : null;
+      createPosition.mutate(
+        { ...body, name },
+        { onSuccess: () => router.back(), onError: showSaveError },
+      );
     })();
   }
 
