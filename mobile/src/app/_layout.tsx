@@ -32,6 +32,8 @@ export default function RootLayout() {
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="add-position" />
+              <Stack.Screen name="position/[id]/index" />
+              <Stack.Screen name="position/[id]/thesis" />
             </Stack>
           </ThemeProvider>
         </CdsThemeProvider>
