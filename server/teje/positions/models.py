@@ -40,6 +40,7 @@ class Position(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
     user_id: Mapped[UUID]
     ticker: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str | None] = mapped_column(String(200))
     quantity: Mapped[Decimal] = mapped_column(Numeric(20, 8))
     avg_cost: Mapped[Decimal] = mapped_column(Numeric(20, 6))
     target_weight: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
