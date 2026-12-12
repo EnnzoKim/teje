@@ -5,7 +5,7 @@ import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { useRouter } from 'expo-router';
 
 import type { Position } from '@/api/positions';
-import { CONVICTION_LABEL, ConvictionMeter } from '@/components/conviction';
+import { CONVICTION_LABEL, ConvictionSegments } from '@/components/conviction';
 import { PressableRow } from '@/components/pressable-row';
 import { StockLogo } from '@/components/stock-logo';
 
@@ -35,7 +35,7 @@ export function PositionCell({ position }: { position: Position }) {
               </Text>
             )}
           </VStack>
-          <ConvictionMeter level={position.conviction} />
+          <ConvictionSegments level={position.conviction} />
         </HStack>
       </PressableRow>
     </Box>

@@ -11,7 +11,7 @@ import { ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isNotFound, useDeletePosition, usePosition } from '@/api/positions';
-import { CONVICTION_LABEL, ConvictionMeter } from '@/components/conviction';
+import { CONVICTION_LABEL, ConvictionSegments } from '@/components/conviction';
 import { StockLogo } from '@/components/stock-logo';
 
 const HEADER_PADDING = 8;
@@ -99,7 +99,7 @@ export default function PositionDetailScreen() {
               accessible
               accessibilityRole="image"
               accessibilityLabel={`확신 ${CONVICTION_LABEL[position.conviction]}`}>
-              <ConvictionMeter level={position.conviction} size="l" />
+              <ConvictionSegments level={position.conviction} size="l" />
             </Box>
           </HStack>
           <Section
