@@ -1,4 +1,5 @@
 import { Button } from '@coinbase/cds-mobile/buttons/Button';
+import { IconButton } from '@coinbase/cds-mobile/buttons/IconButton';
 import { ListCellFallback } from '@coinbase/cds-mobile/cells/ListCellFallback';
 import { useTheme } from '@coinbase/cds-mobile/hooks/useTheme';
 import { Box } from '@coinbase/cds-mobile/layout/Box';
@@ -85,9 +86,12 @@ export default function PositionsScreen() {
           <Text font="title1" accessibilityRole="header">
             포지션
           </Text>
-          <Button compact onPress={() => router.push('/add-position')}>
-            종목 추가
-          </Button>
+          <IconButton
+            name="add"
+            variant="secondary"
+            accessibilityLabel="종목 추가"
+            onPress={() => router.push('/add-position')}
+          />
         </HStack>
       }
       ListEmptyComponent={renderEmpty()}

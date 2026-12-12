@@ -1,13 +1,8 @@
 import { ListCell } from '@coinbase/cds-mobile/cells/ListCell';
 
 import { hasQuantity, type Position } from '@/api/positions';
+import { CONVICTION_LABEL } from '@/components/conviction';
 import { StockLogo } from '@/components/stock-logo';
-
-const CONVICTION_LABEL: Record<Position['conviction'], string> = {
-  low: '낮음',
-  medium: '보통',
-  high: '높음',
-};
 
 export function PositionCell({ position }: { position: Position }) {
   return (
