@@ -213,6 +213,127 @@ async def test_list_events_is_empty_without_events(client: AsyncClient) -> None:
     assert response.json() == []
 
 
+async def test_update_event_changes_only_sent_fields(client: AsyncClient) -> None:
+    position_id = await create_position(client)
+    event = await create_event(client, position_id, memo="memo")
+
+    response = await client.patch(
+        f"/events/{event['id']}", json={"title": "  새 제목 ", "confirmed": False}
+    )
+
+    assert response.status_code == 200
+    expected = {**event, "title": "새 제목", "confirmed": False}
+    assert {**response.json(), "updated_at": None} == {**expected, "updated_at": None}
+    assert (await client.get(f"/positions/{position_id}/events")).json() == [response.json()]
+
+
+async def test_update_event_with_empty_body_changes_nothing(client: AsyncClient) -> None:
+    event = await create_event(client, await create_position(client), memo="memo")
+
+    response = await client.patch(f"/events/{event['id']}", json={})
+
+    assert response.status_code == 200
+    assert response.json() == event
+
+
+@pytest.mark.parametrize(
+    ("changes", "date", "precision"),
+    [
+        ({"precision": "month"}, "2027-02-01", "month"),
+        ({"precision": "quarter"}, "2027-01-01", "quarter"),
+        ({"precision": "unknown"}, None, "unknown"),
+        ({"precision": "unknown", "date": None}, None, "unknown"),
+        ({"date": "2027-08-09"}, "2027-08-09", "day"),
+        ({"date": "2027-08-09", "precision": "quarter"}, "2027-07-01", "quarter"),
+    ],
+)
+async def test_update_event_normalizes_date_for_resulting_precision(
+    client: AsyncClient, changes: dict[str, Any], date: str | None, precision: str
+) -> None:
+    event = await create_event(client, await create_position(client))
+
+    response = await client.patch(f"/events/{event['id']}", json=changes)
+
+    assert response.status_code == 200
+    assert response.json()["date"] == date
+    assert response.json()["precision"] == precision
+
+
+async def test_update_event_date_follows_stored_precision(client: AsyncClient) -> None:
+    event = await create_event(client, await create_position(client), precision="month")
+
+    response = await client.patch(f"/events/{event['id']}", json={"date": "2027-09-25"})
+
+    assert response.status_code == 200
+    assert response.json()["date"] == "2027-09-01"
+
+
+async def test_update_unknown_event_with_date_and_precision(client: AsyncClient) -> None:
+    event = await create_event(
+        client, await create_position(client), date=None, precision="unknown"
+    )
+
+    response = await client.patch(
+        f"/events/{event['id']}", json={"date": "2027-09-25", "precision": "day"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["date"] == "2027-09-25"
+
+
+@pytest.mark.parametrize(
+    ("initial", "changes"),
+    [
+        ({}, {"date": None}),
+        ({}, {"precision": "unknown", "date": "2027-03-01"}),
+        ({"date": None, "precision": "unknown"}, {"precision": "day"}),
+        ({"date": None, "precision": "unknown"}, {"date": "2027-03-01"}),
+        ({}, {"title": None}),
+        ({}, {"title": "  "}),
+        ({}, {"kind": None}),
+        ({}, {"kind": "dividend"}),
+        ({}, {"precision": None}),
+        ({}, {"confirmed": None}),
+        ({}, {"memo": "가" * 1001}),
+    ],
+)
+async def test_update_event_rejects_invalid_result(
+    client: AsyncClient, initial: dict[str, Any], changes: dict[str, Any]
+) -> None:
+    position_id = await create_position(client)
+    event = await create_event(client, position_id, **initial)
+
+    response = await client.patch(f"/events/{event['id']}", json=changes)
+
+    assert response.status_code == 422
+    assert (await client.get(f"/positions/{position_id}/events")).json() == [event]
+
+
+async def test_update_event_can_clear_memo(client: AsyncClient) -> None:
+    event = await create_event(client, await create_position(client), memo="memo")
+
+    cleared = await client.patch(f"/events/{event['id']}", json={"memo": None})
+    blank = await client.patch(f"/events/{event['id']}", json={"memo": "  "})
+
+    assert cleared.status_code == 200
+    assert cleared.json()["memo"] is None
+    assert blank.json()["memo"] is None
+
+
+async def test_delete_event_removes_only_that_event(client: AsyncClient) -> None:
+    position_id = await create_position(client)
+    kept = await create_event(client, position_id, title="kept")
+    event = await create_event(client, position_id, title="gone")
+
+    response = await client.delete(f"/events/{event['id']}")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert (await client.get(f"/positions/{position_id}/events")).json() == [kept]
+    assert (await client.delete(f"/events/{event['id']}")).status_code == 404
+    assert (await client.patch(f"/events/{event['id']}", json={"title": "x"})).status_code == 404
+
+
 async def test_deleting_position_deletes_its_events(
     client: AsyncClient, session: AsyncSession
 ) -> None:
@@ -235,6 +356,8 @@ async def test_missing_position_or_event_returns_not_found(client: AsyncClient) 
 
     assert (await client.get(f"/positions/{missing}/events")).status_code == 404
     assert (await client.post(f"/positions/{missing}/events", json=payload())).status_code == 404
+    assert (await client.patch(f"/events/{missing}", json={"title": "x"})).status_code == 404
+    assert (await client.delete(f"/events/{missing}")).status_code == 404
 
 
 async def test_other_users_events_return_not_found(
@@ -244,8 +367,12 @@ async def test_other_users_events_return_not_found(
 
     listed = await client.get(f"/positions/{theirs.position_id}/events")
     created = await client.post(f"/positions/{theirs.position_id}/events", json=payload())
+    updated = await client.patch(f"/events/{theirs.id}", json={"title": "mine"})
+    deleted = await client.delete(f"/events/{theirs.id}")
 
-    assert [r.status_code for r in (listed, created)] == [404, 404]
+    assert [r.status_code for r in (listed, created, updated, deleted)] == [404, 404, 404, 404]
+    await session.refresh(theirs)
+    assert theirs.title == "theirs"
     assert await count_events(session, theirs.position_id) == 1
 
 

@@ -28,6 +28,8 @@ EventMemo = Annotated[
     Annotated[str, StringConstraints(max_length=1000)] | None, BeforeValidator(strip_or_none)
 ]
 
+REQUIRED_WHEN_SENT = ("title", "kind", "precision", "confirmed")
+
 
 def period_start(date: dt.date | None, precision: EventPrecision) -> dt.date | None:
     if precision is EventPrecision.UNKNOWN:
@@ -54,6 +56,22 @@ class EventCreate(BaseModel):
     @model_validator(mode="after")
     def date_starts_its_period(self) -> Self:
         self.date = period_start(self.date, self.precision)
+        return self
+
+
+class EventUpdate(BaseModel):
+    title: EventTitle | None = None
+    kind: EventKind | None = None
+    date: dt.date | None = None
+    precision: EventPrecision | None = None
+    confirmed: bool | None = None
+    memo: EventMemo = None
+
+    @model_validator(mode="after")
+    def sent_fields_are_not_null(self) -> Self:
+        for field in REQUIRED_WHEN_SENT:
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
         return self
 
 
