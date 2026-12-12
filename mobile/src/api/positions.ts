@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { components } from './schema';
 
-export type Position = components['schemas']['PositionWithWeight'];
+export type Position = components['schemas']['PositionRead'];
 export type PositionCreate = components['schemas']['PositionCreate'];
 
 export function isNotFound(error: unknown) {
