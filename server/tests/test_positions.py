@@ -419,3 +419,181 @@ async def test_list_positions_returns_name(client: AsyncClient) -> None:
         ("AAA", "AAA CORP"),
         ("BBB", None),
     ]
+
+
+async def create(client: AsyncClient, **overrides: Any) -> str:
+    response = await client.post("/positions", json=payload(**overrides))
+    assert response.status_code == 201
+    return str(response.json()["id"])
+
+
+async def other_users_position(session: AsyncSession) -> UUID:
+    position = Position(
+        user_id=uuid4(),
+        ticker="OTHER",
+        quantity=Decimal("100"),
+        avg_cost=Decimal("100"),
+        conviction="high",
+    )
+    session.add(position)
+    await session.flush()
+    session.add(Thesis(position_id=position.id, body="theirs"))
+    await session.flush()
+    return position.id
+
+
+async def test_get_position_matches_list_item(client: AsyncClient, session: AsyncSession) -> None:
+    await other_users_position(session)
+    await create(client, ticker="AAA", quantity="10", avg_cost="30")
+    position_id = await create(
+        client, ticker="BBB", name="BBB CORP", quantity="7", avg_cost="100", thesis="AI 전력 수요"
+    )
+    listed = {item["id"]: item for item in (await client.get("/positions")).json()}
+
+    response = await client.get(f"/positions/{position_id}")
+
+    assert response.status_code == 200
+    assert response.json() == listed[position_id]
+    assert response.json()["current_weight"] == "70"
+    assert response.json()["name"] == "BBB CORP"
+    assert response.json()["thesis"] == "AI 전력 수요"
+
+
+async def test_get_position_without_thesis_or_quantity(client: AsyncClient) -> None:
+    position_id = await create(client, quantity="0", avg_cost="0")
+
+    response = await client.get(f"/positions/{position_id}")
+
+    assert response.status_code == 200
+    assert response.json()["thesis"] is None
+    assert response.json()["current_weight"] == "0"
+
+
+async def test_missing_position_returns_not_found(client: AsyncClient) -> None:
+    missing = uuid4()
+
+    assert (await client.get(f"/positions/{missing}")).status_code == 404
+    assert (
+        await client.put(f"/positions/{missing}/thesis", json={"thesis": "new"})
+    ).status_code == 404
+    assert (await client.delete(f"/positions/{missing}")).status_code == 404
+
+
+async def test_other_users_position_returns_not_found(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    theirs = await other_users_position(session)
+
+    assert (await client.get(f"/positions/{theirs}")).status_code == 404
+    assert (
+        await client.put(f"/positions/{theirs}/thesis", json={"thesis": "mine"})
+    ).status_code == 404
+    assert (await client.delete(f"/positions/{theirs}")).status_code == 404
+    assert await thesis_bodies(session, str(theirs)) == ["theirs"]
+    assert await session.get(Position, theirs) is not None
+
+
+async def test_replace_thesis_adds_row_and_returns_latest(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    position_id = await create(client, thesis="first")
+
+    second = await client.put(f"/positions/{position_id}/thesis", json={"thesis": "  second \n"})
+    third = await client.put(f"/positions/{position_id}/thesis", json={"thesis": "third"})
+
+    assert second.status_code == 200
+    assert second.json()["thesis"] == "second"
+    assert third.json()["thesis"] == "third"
+    assert sorted(await thesis_bodies(session, position_id)) == ["first", "second", "third"]
+    fetched = await client.get(f"/positions/{position_id}")
+    assert third.json() == fetched.json()
+    assert (await client.get("/positions")).json() == [fetched.json()]
+
+
+async def test_replace_thesis_on_position_without_thesis(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    position_id = await create(client)
+
+    response = await client.put(f"/positions/{position_id}/thesis", json={"thesis": "first"})
+
+    assert response.status_code == 200
+    assert response.json()["thesis"] == "first"
+    assert await thesis_bodies(session, position_id) == ["first"]
+
+
+@pytest.mark.parametrize("thesis", ["same", "  same \n"])
+async def test_replace_thesis_with_same_text_adds_no_row(
+    client: AsyncClient, session: AsyncSession, thesis: str
+) -> None:
+    position_id = await create(client, thesis="same")
+
+    response = await client.put(f"/positions/{position_id}/thesis", json={"thesis": thesis})
+
+    assert response.status_code == 200
+    assert response.json()["thesis"] == "same"
+    assert await thesis_bodies(session, position_id) == ["same"]
+
+
+async def test_replace_thesis_back_to_older_text_adds_row(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    position_id = await create(client, thesis="first")
+    await client.put(f"/positions/{position_id}/thesis", json={"thesis": "second"})
+
+    response = await client.put(f"/positions/{position_id}/thesis", json={"thesis": "first"})
+
+    assert response.json()["thesis"] == "first"
+    assert sorted(await thesis_bodies(session, position_id)) == ["first", "first", "second"]
+
+
+@pytest.mark.parametrize("body", [{"thesis": ""}, {"thesis": " \n\t "}, {"thesis": None}, {}])
+async def test_replace_thesis_rejects_empty_text(
+    client: AsyncClient, session: AsyncSession, body: dict[str, str | None]
+) -> None:
+    position_id = await create(client, thesis="first")
+
+    response = await client.put(f"/positions/{position_id}/thesis", json=body)
+
+    assert response.status_code == 422
+    assert await thesis_bodies(session, position_id) == ["first"]
+
+
+async def test_replace_thesis_length_limit(client: AsyncClient, session: AsyncSession) -> None:
+    position_id = await create(client)
+
+    accepted = await client.put(
+        f"/positions/{position_id}/thesis", json={"thesis": "  " + "가" * 2000 + "\n"}
+    )
+    rejected = await client.put(f"/positions/{position_id}/thesis", json={"thesis": "가" * 2001})
+
+    assert accepted.status_code == 200
+    assert rejected.status_code == 422
+    assert await thesis_bodies(session, position_id) == ["가" * 2000]
+
+
+async def test_delete_position_removes_it_and_its_theses(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    kept = await create(client, ticker="AAA", thesis="kept")
+    position_id = await create(client, ticker="BBB", thesis="first")
+    await client.put(f"/positions/{position_id}/thesis", json={"thesis": "second"})
+
+    response = await client.delete(f"/positions/{position_id}")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert [item["id"] for item in (await client.get("/positions")).json()] == [kept]
+    assert await thesis_bodies(session, position_id) == []
+    assert await thesis_bodies(session, kept) == ["kept"]
+    assert (await client.get(f"/positions/{position_id}")).status_code == 404
+    assert (await client.delete(f"/positions/{position_id}")).status_code == 404
+
+
+async def test_deleted_ticker_can_be_added_again(client: AsyncClient) -> None:
+    position_id = await create(client, ticker="IREN")
+    await client.delete(f"/positions/{position_id}")
+
+    response = await client.post("/positions", json=payload(ticker="IREN"))
+
+    assert response.status_code == 201

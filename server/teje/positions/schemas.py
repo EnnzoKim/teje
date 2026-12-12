@@ -47,6 +47,10 @@ ThesisBody = Annotated[
     Annotated[str, StringConstraints(max_length=2000)] | None, BeforeValidator(strip_or_none)
 ]
 
+RequiredThesisBody = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+]
+
 PositionName = Annotated[
     Annotated[str, StringConstraints(max_length=200)] | None, BeforeValidator(strip_or_none)
 ]
@@ -79,6 +83,10 @@ class PositionCreate(BaseModel):
                 "target_weight and tolerance must be provided together or both omitted"
             )
         return self
+
+
+class ThesisUpdate(BaseModel):
+    thesis: RequiredThesisBody
 
 
 class PositionFields(BaseModel):
