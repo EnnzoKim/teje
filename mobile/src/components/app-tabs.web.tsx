@@ -23,7 +23,7 @@ export default function AppTabs() {
             <TabButton>홈</TabButton>
           </TabTrigger>
           <TabTrigger name="positions" href="/positions" asChild>
-            <TabButton>포지션</TabButton>
+            <TabButton>종목</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
