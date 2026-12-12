@@ -476,6 +476,7 @@ async def test_missing_position_returns_not_found(client: AsyncClient) -> None:
     assert (
         await client.put(f"/positions/{missing}/thesis", json={"thesis": "new"})
     ).status_code == 404
+    assert (await client.delete(f"/positions/{missing}")).status_code == 404
 
 
 async def test_other_users_position_returns_not_found(
@@ -487,6 +488,7 @@ async def test_other_users_position_returns_not_found(
     assert (
         await client.put(f"/positions/{theirs}/thesis", json={"thesis": "mine"})
     ).status_code == 404
+    assert (await client.delete(f"/positions/{theirs}")).status_code == 404
     assert await thesis_bodies(session, str(theirs)) == ["theirs"]
     assert await session.get(Position, theirs) is not None
 
@@ -568,3 +570,30 @@ async def test_replace_thesis_length_limit(client: AsyncClient, session: AsyncSe
     assert accepted.status_code == 200
     assert rejected.status_code == 422
     assert await thesis_bodies(session, position_id) == ["가" * 2000]
+
+
+async def test_delete_position_removes_it_and_its_theses(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    kept = await create(client, ticker="AAA", thesis="kept")
+    position_id = await create(client, ticker="BBB", thesis="first")
+    await client.put(f"/positions/{position_id}/thesis", json={"thesis": "second"})
+
+    response = await client.delete(f"/positions/{position_id}")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert [item["id"] for item in (await client.get("/positions")).json()] == [kept]
+    assert await thesis_bodies(session, position_id) == []
+    assert await thesis_bodies(session, kept) == ["kept"]
+    assert (await client.get(f"/positions/{position_id}")).status_code == 404
+    assert (await client.delete(f"/positions/{position_id}")).status_code == 404
+
+
+async def test_deleted_ticker_can_be_added_again(client: AsyncClient) -> None:
+    position_id = await create(client, ticker="IREN")
+    await client.delete(f"/positions/{position_id}")
+
+    response = await client.post("/positions", json=payload(ticker="IREN"))
+
+    assert response.status_code == 201

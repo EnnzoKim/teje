@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import ScalarSelect, func, select
+from sqlalchemy import ScalarSelect, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
@@ -131,3 +131,15 @@ async def replace_thesis(
         )
     await session.commit()
     return await load_position(session, user_id, position_id)
+
+
+@router.delete("/{position_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_position(position_id: UUID, session: SessionDep, user_id: CurrentUserId) -> None:
+    deleted = await session.execute(
+        delete(Position)
+        .where(Position.id == position_id, Position.user_id == user_id)
+        .returning(Position.id)
+    )
+    if deleted.scalar_one_or_none() is None:
+        raise not_found()
+    await session.commit()
