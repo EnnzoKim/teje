@@ -14,6 +14,7 @@ from teje.positions.schemas import (
     PositionFields,
     PositionRead,
     PositionWithWeight,
+    ThesisUpdate,
 )
 
 router = APIRouter(prefix="/positions", tags=["positions"])
@@ -109,4 +110,24 @@ async def list_positions(session: SessionDep, user_id: CurrentUserId) -> list[Po
 async def get_position(
     position_id: UUID, session: SessionDep, user_id: CurrentUserId
 ) -> PositionWithWeight:
+    return await load_position(session, user_id, position_id)
+
+
+@router.put("/{position_id}/thesis")
+async def replace_thesis(
+    position_id: UUID, payload: ThesisUpdate, session: SessionDep, user_id: CurrentUserId
+) -> PositionWithWeight:
+    owned = await session.execute(
+        select(Position.id)
+        .where(Position.id == position_id, Position.user_id == user_id)
+        .with_for_update()
+    )
+    if owned.scalar_one_or_none() is None:
+        raise not_found()
+    current = (await session.execute(select(latest_thesis_body(position_id)))).scalar_one()
+    if payload.thesis != current:
+        session.add(
+            Thesis(position_id=position_id, body=payload.thesis, created_at=func.clock_timestamp())
+        )
+    await session.commit()
     return await load_position(session, user_id, position_id)
