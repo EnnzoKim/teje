@@ -148,6 +148,7 @@ export default function AddPositionScreen() {
     defaultValues: {
       ticker: '',
       thesis: '',
+      conviction: 'medium',
       quantity_later: false,
       quantity: '',
       avg_cost: '',
