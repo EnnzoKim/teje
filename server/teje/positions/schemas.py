@@ -1,7 +1,6 @@
 from datetime import datetime
-from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import (
@@ -9,10 +8,7 @@ from pydantic import (
     BaseModel,
     BeforeValidator,
     ConfigDict,
-    Field,
-    PlainSerializer,
     StringConstraints,
-    model_validator,
 )
 
 
@@ -21,13 +17,6 @@ class Conviction(StrEnum):
     MEDIUM = "medium"
     HIGH = "high"
 
-
-def plain_decimal(value: Decimal) -> str:
-    text = format(value, "f")
-    return text.rstrip("0").rstrip(".") if "." in text else text
-
-
-PlainDecimal = Annotated[Decimal, PlainSerializer(plain_decimal, return_type=str, when_used="json")]
 
 Ticker = Annotated[
     str,
@@ -59,30 +48,8 @@ PositionName = Annotated[
 class PositionCreate(BaseModel):
     ticker: Ticker
     name: PositionName = None
-    quantity: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
-    avg_cost: Decimal = Field(ge=0, max_digits=20, decimal_places=6)
-    target_weight: Decimal | None = Field(
-        default=None, gt=0, le=100, max_digits=5, decimal_places=2
-    )
-    tolerance: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
     conviction: Conviction
     thesis: ThesisBody = None
-
-    @model_validator(mode="after")
-    def avg_cost_matches_quantity(self) -> Self:
-        if self.quantity > 0 and self.avg_cost == 0:
-            raise ValueError("avg_cost must be greater than 0 when quantity is greater than 0")
-        if self.quantity == 0 and self.avg_cost != 0:
-            raise ValueError("avg_cost must be 0 when quantity is 0")
-        return self
-
-    @model_validator(mode="after")
-    def target_weight_and_tolerance_together(self) -> Self:
-        if (self.target_weight is None) != (self.tolerance is None):
-            raise ValueError(
-                "target_weight and tolerance must be provided together or both omitted"
-            )
-        return self
 
 
 class ThesisUpdate(BaseModel):
@@ -95,10 +62,6 @@ class PositionFields(BaseModel):
     id: UUID
     ticker: str
     name: str | None
-    quantity: PlainDecimal
-    avg_cost: PlainDecimal
-    target_weight: PlainDecimal | None
-    tolerance: PlainDecimal | None
     conviction: Conviction
     created_at: datetime
     updated_at: datetime
@@ -106,7 +69,3 @@ class PositionFields(BaseModel):
 
 class PositionRead(PositionFields):
     thesis: str | None
-
-
-class PositionWithWeight(PositionRead):
-    current_weight: PlainDecimal
