@@ -47,9 +47,14 @@ ThesisBody = Annotated[
     Annotated[str, StringConstraints(max_length=2000)] | None, BeforeValidator(strip_or_none)
 ]
 
+PositionName = Annotated[
+    Annotated[str, StringConstraints(max_length=200)] | None, BeforeValidator(strip_or_none)
+]
+
 
 class PositionCreate(BaseModel):
     ticker: Ticker
+    name: PositionName = None
     quantity: Decimal = Field(ge=0, max_digits=20, decimal_places=8)
     avg_cost: Decimal = Field(ge=0, max_digits=20, decimal_places=6)
     target_weight: Decimal | None = Field(
@@ -81,6 +86,7 @@ class PositionFields(BaseModel):
 
     id: UUID
     ticker: str
+    name: str | None
     quantity: PlainDecimal
     avg_cost: PlainDecimal
     target_weight: PlainDecimal | None
