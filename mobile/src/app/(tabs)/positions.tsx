@@ -7,10 +7,10 @@ import { VStack } from '@coinbase/cds-mobile/layout/VStack';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { SectionList } from 'react-native';
+import { FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { hasQuantity, type Position, usePositions } from '@/api/positions';
+import { type Position, usePositions } from '@/api/positions';
 import { PositionCell } from '@/components/position-cell';
 import { SortMenu } from '@/components/sort-menu';
 import { BottomTabInset } from '@/constants/theme';
@@ -18,7 +18,6 @@ import { CONVICTIONS } from '@/lib/position-form';
 
 const SORTS = [
   { key: 'conviction', label: '확신도 높은 순' },
-  { key: 'weight', label: '현재 비중 큰 순' },
   { key: 'ticker', label: '티커 순' },
   { key: 'added', label: '추가한 순' },
 ] as const;
@@ -28,7 +27,6 @@ type SortKey = (typeof SORTS)[number]['key'];
 const COMPARE: Record<Exclude<SortKey, 'added'>, (a: Position, b: Position) => number> = {
   ticker: (a, b) => a.ticker.localeCompare(b.ticker),
   conviction: (a, b) => CONVICTIONS.indexOf(b.conviction) - CONVICTIONS.indexOf(a.conviction),
-  weight: (a, b) => Number(b.current_weight) - Number(a.current_weight),
 };
 
 const GHOST_ROWS = [1, 0.6, 0.3];
@@ -41,11 +39,6 @@ export default function PositionsScreen() {
   const [sort, setSort] = useState<SortKey>('conviction');
   const positions = data ?? [];
   const sorted = sort === 'added' ? positions : [...positions].sort(COMPARE[sort]);
-  const sections = [
-    { title: '보유', data: sorted.filter(hasQuantity) },
-    { title: '수량 미입력', data: sorted.filter((position) => !hasQuantity(position)) },
-  ].filter((section) => section.data.length > 0);
-
   async function refresh() {
     setRefreshing(true);
     await refetch();
@@ -132,40 +125,15 @@ export default function PositionsScreen() {
           />
         </HStack>
       </HStack>
-      <SectionList
+      <FlatList
         style={{ flex: 1 }}
         contentContainerStyle={{
+          paddingTop: 8,
           paddingBottom: insets.bottom + BottomTabInset + 32,
         }}
-        sections={sections}
-        stickySectionHeadersEnabled={false}
+        data={sorted}
         keyExtractor={(position) => position.id}
         renderItem={({ item }) => <PositionCell position={item} />}
-        renderSectionHeader={({ section }) => {
-          const first = section.title === sections[0].title;
-          return (
-          <VStack background="bg">
-            {!first && (
-              <Box paddingX={3} paddingTop={2}>
-                <Box height={1} background="bgLine" />
-              </Box>
-            )}
-            <HStack
-              alignItems="baseline"
-              gap={0.75}
-              paddingX={3}
-              paddingTop={first ? 2 : 3}
-              paddingBottom={1}>
-              <Text font="headline" accessibilityRole="header">
-                {section.title}
-              </Text>
-              <Text font="label2" color="fgMuted">
-                {section.data.length}
-              </Text>
-            </HStack>
-          </VStack>
-          );
-        }}
         ListEmptyComponent={renderEmpty()}
         refreshing={refreshing}
         onRefresh={refresh}

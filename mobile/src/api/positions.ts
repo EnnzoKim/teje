@@ -6,10 +6,6 @@ import type { components } from './schema';
 export type Position = components['schemas']['PositionWithWeight'];
 export type PositionCreate = components['schemas']['PositionCreate'];
 
-export function hasQuantity(position: Position) {
-  return /[1-9]/.test(position.quantity);
-}
-
 export class ApiError extends Error {
   constructor(
     readonly status: number,
