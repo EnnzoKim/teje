@@ -10,9 +10,26 @@ import { useState } from 'react';
 import { SectionList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { hasQuantity, usePositions } from '@/api/positions';
+import { hasQuantity, type Position, usePositions } from '@/api/positions';
 import { PositionCell } from '@/components/position-cell';
+import { SortMenu } from '@/components/sort-menu';
 import { BottomTabInset } from '@/constants/theme';
+import { CONVICTIONS } from '@/lib/position-form';
+
+const SORTS = [
+  { key: 'conviction', label: '확신도 높은 순' },
+  { key: 'weight', label: '현재 비중 큰 순' },
+  { key: 'ticker', label: '티커 순' },
+  { key: 'added', label: '추가한 순' },
+] as const;
+
+type SortKey = (typeof SORTS)[number]['key'];
+
+const COMPARE: Record<Exclude<SortKey, 'added'>, (a: Position, b: Position) => number> = {
+  ticker: (a, b) => a.ticker.localeCompare(b.ticker),
+  conviction: (a, b) => CONVICTIONS.indexOf(b.conviction) - CONVICTIONS.indexOf(a.conviction),
+  weight: (a, b) => Number(b.current_weight) - Number(a.current_weight),
+};
 
 const GHOST_ROWS = [1, 0.6, 0.3];
 
@@ -21,10 +38,12 @@ export default function PositionsScreen() {
   const insets = useSafeAreaInsets();
   const { data, isPending, isError, refetch } = usePositions();
   const [refreshing, setRefreshing] = useState(false);
+  const [sort, setSort] = useState<SortKey>('conviction');
   const positions = data ?? [];
+  const sorted = sort === 'added' ? positions : [...positions].sort(COMPARE[sort]);
   const sections = [
-    { title: '보유', data: positions.filter(hasQuantity) },
-    { title: '수량 미입력', data: positions.filter((position) => !hasQuantity(position)) },
+    { title: '보유', data: sorted.filter(hasQuantity) },
+    { title: '수량 미입력', data: sorted.filter((position) => !hasQuantity(position)) },
   ].filter((section) => section.data.length > 0);
 
   async function refresh() {
@@ -104,6 +123,7 @@ export default function PositionsScreen() {
           종목
         </Text>
         <HStack alignItems="center" gap={1}>
+          {positions.length > 1 && <SortMenu options={SORTS} value={sort} onChange={setSort} />}
           <IconButton
             name="add"
             variant="primary"
