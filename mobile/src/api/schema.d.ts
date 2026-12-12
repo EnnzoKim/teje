@@ -121,14 +121,6 @@ export interface components {
             ticker: string;
             /** Name */
             name?: string | null;
-            /** Quantity */
-            quantity: number | string;
-            /** Avg Cost */
-            avg_cost: number | string;
-            /** Target Weight */
-            target_weight?: number | string | null;
-            /** Tolerance */
-            tolerance?: number | string | null;
             conviction: components["schemas"]["Conviction"];
             /** Thesis */
             thesis?: string | null;
@@ -144,14 +136,6 @@ export interface components {
             ticker: string;
             /** Name */
             name: string | null;
-            /** Quantity */
-            quantity: string;
-            /** Avg Cost */
-            avg_cost: string;
-            /** Target Weight */
-            target_weight: string | null;
-            /** Tolerance */
-            tolerance: string | null;
             conviction: components["schemas"]["Conviction"];
             /**
              * Created At
@@ -165,41 +149,6 @@ export interface components {
             updated_at: string;
             /** Thesis */
             thesis: string | null;
-        };
-        /** PositionWithWeight */
-        PositionWithWeight: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Ticker */
-            ticker: string;
-            /** Name */
-            name: string | null;
-            /** Quantity */
-            quantity: string;
-            /** Avg Cost */
-            avg_cost: string;
-            /** Target Weight */
-            target_weight: string | null;
-            /** Tolerance */
-            tolerance: string | null;
-            conviction: components["schemas"]["Conviction"];
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-            /** Thesis */
-            thesis: string | null;
-            /** Current Weight */
-            current_weight: string;
         };
         /**
          * StockKind
@@ -288,7 +237,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PositionWithWeight"][];
+                    "application/json": components["schemas"]["PositionRead"][];
                 };
             };
         };
@@ -343,7 +292,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PositionWithWeight"];
+                    "application/json": components["schemas"]["PositionRead"];
                 };
             };
             /** @description Validation Error */
@@ -407,7 +356,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PositionWithWeight"];
+                    "application/json": components["schemas"]["PositionRead"];
                 };
             };
             /** @description Validation Error */
