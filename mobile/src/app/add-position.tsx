@@ -4,7 +4,6 @@ import { TextInput, type TextInputProps } from '@coinbase/cds-mobile/controls/Te
 import { Icon } from '@coinbase/cds-mobile/icons/Icon';
 import { HStack } from '@coinbase/cds-mobile/layout/HStack';
 import { VStack } from '@coinbase/cds-mobile/layout/VStack';
-import { SegmentedTabs } from '@coinbase/cds-mobile/tabs/SegmentedTabs';
 import { Text } from '@coinbase/cds-mobile/typography/Text';
 import { ProgressBar } from '@coinbase/cds-mobile/visualizations/ProgressBar';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, useCreatePosition } from '@/api/positions';
 import type { Stock } from '@/api/stocks';
+import { ConvictionPicker } from '@/components/conviction';
 import { StockLogo } from '@/components/stock-logo';
 import { StockSearchTray } from '@/components/stock-search';
 import {
@@ -38,12 +38,6 @@ const SERVER_FIELDS: (keyof PositionFormInput)[] = [
   'target_weight',
   'tolerance',
 ];
-
-const CONVICTION_TABS = [
-  { id: 'low', label: '낮음' },
-  { id: 'medium', label: '보통' },
-  { id: 'high', label: '높음' },
-] as const;
 
 type FieldProps = Omit<TextInputProps, 'value' | 'onChangeText' | 'onBlur' | 'variant'> & {
   control: Control<PositionFormInput, unknown, PositionFormOutput>;
@@ -363,13 +357,7 @@ export default function AddPositionScreen() {
                         <Text font="headline" accessibilityRole="header">
                           얼마나 확신하나요?
                         </Text>
-                        <SegmentedTabs
-                          accessibilityLabel="확신도"
-                          equalWidth
-                          tabs={[...CONVICTION_TABS]}
-                          activeTab={CONVICTION_TABS.find((tab) => tab.id === field.value) ?? null}
-                          onChange={(tab) => field.onChange(tab?.id)}
-                        />
+                        <ConvictionPicker value={field.value} onChange={field.onChange} />
                         {fieldState.error && (
                           <Text font="label2" color="fgNegative">
                             {fieldState.error.message}
